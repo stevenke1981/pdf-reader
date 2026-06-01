@@ -113,6 +113,9 @@ impl PdfApp {
                         if ui.button(self.t("Save As")).clicked() {
                             self.prepare_save_as();
                         }
+                        if ui.button(self.t("Print")).clicked() {
+                            self.print_document();
+                        }
                         if ui.button(self.t("Open")).clicked() {
                             self.open_dialog(ctx);
                         }
@@ -638,6 +641,7 @@ impl PdfApp {
         let mut zoom_factor = 1.0f32;
         let mut open = false;
         let mut save = false;
+        let mut print = false;
         let mut undo = false;
         let mut redo = false;
         let mut delete_selected = false;
@@ -654,6 +658,9 @@ impl PdfApp {
             }
             if i.modifiers.command && i.key_pressed(egui::Key::S) {
                 save = true;
+            }
+            if i.modifiers.command && i.key_pressed(egui::Key::P) {
+                print = true;
             }
             if i.modifiers.command && i.key_pressed(egui::Key::Z) {
                 undo = true;
@@ -677,6 +684,9 @@ impl PdfApp {
         }
         if save {
             self.prepare_save_as();
+        }
+        if print {
+            self.print_document();
         }
         if delete_selected {
             if let Some(id) = self.selected_id {
@@ -843,6 +853,36 @@ impl PdfApp {
             }
         }
     }
+
+    fn print_document(&mut self) {
+        let Some(pdf) = &self.pdf else {
+            self.error = Some(self.t("Open a PDF before saving.").to_string());
+            return;
+        };
+        if self.last_path.trim().is_empty() {
+            self.error = Some(self.t("Choose a PDF file first.").to_string());
+            return;
+        }
+
+        // Save current annotations to temp file first, then print that
+        let temp_dir = std::env::temp_dir();
+        let print_path = temp_dir.join("pdf_reader_print_output.pdf");
+
+        match pdf.save_with_annotations(print_path.to_str().unwrap_or("")) {
+            Ok(()) => match shell_print(print_path.to_str().unwrap_or("")) {
+                Ok(()) => {
+                    self.error = None;
+                    self.status = self.t("Printing...").to_string();
+                }
+                Err(e) => {
+                    self.error = Some(format!("{} {e}", self.t("Print failed:")));
+                }
+            },
+            Err(e) => {
+                self.error = Some(format!("{} {e}", self.t("Print failed:")));
+            }
+        }
+    }
 }
 
 fn panel_frame() -> egui::Frame {
@@ -913,4 +953,36 @@ fn suggested_output_path(input: &str) -> String {
     let mut output = path.parent().map_or_else(PathBuf::new, Path::to_path_buf);
     output.push(file_name);
     output.display().to_string()
+}
+
+#[link(name = "shell32")]
+extern "system" {
+    fn ShellExecuteW(
+        hwnd: *mut std::ffi::c_void,
+        lpOperation: *const u16,
+        lpFile: *const u16,
+        lpParameters: *const u16,
+        lpDirectory: *const u16,
+        nShowCmd: i32,
+    ) -> isize;
+}
+
+fn shell_print(path: &str) -> Result<(), String> {
+    let wide_path: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+    let wide_op: Vec<u16> = "print\0".encode_utf16().collect();
+    let ret = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            wide_op.as_ptr(),
+            wide_path.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            1, // SW_SHOWNORMAL
+        )
+    };
+    if ret as i32 > 32 {
+        Ok(())
+    } else {
+        Err(format!("ShellExecuteW returned {}", ret))
+    }
 }

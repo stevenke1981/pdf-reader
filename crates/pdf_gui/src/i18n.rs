@@ -35,6 +35,7 @@ fn zh_tw_map() -> HashMap<&'static str, &'static str> {
     m.insert("Windows PDF viewer/editor", "Windows PDF 檢視器／編輯器");
 
     // Top bar
+    m.insert("Print", "列印");
     m.insert("Save As", "另存新檔");
     m.insert("Open", "開啟");
 
@@ -105,6 +106,8 @@ fn zh_tw_map() -> HashMap<&'static str, &'static str> {
     m.insert("Annotation added.", "已新增註解。");
     m.insert("Saved to", "已儲存至");
     m.insert("Open a PDF before saving.", "請先開啟 PDF 再儲存。");
+    m.insert("Printing...", "正在列印...");
+    m.insert("Print failed:", "列印失敗：");
     m.insert("Load failed:", "載入失敗：");
     m.insert("Save failed:", "儲存失敗：");
     m
