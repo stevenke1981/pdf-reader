@@ -1,0 +1,84 @@
+{
+  "project": "pdf-reader",
+  "branchName": "ralph/pdf-reader-core",
+  "description": "Rust Windows PDF viewer/editor with CJK support, annotations, and standard PDF export using egui/eframe + pdfium-render + lopdf",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Complete M1 PDF loading foundation",
+      "description": "As a developer, I want robust PDF document loading and page metadata extraction in pdf_core so that the app can open and inspect any PDF file.",
+      "acceptanceCriteria": [
+        "lopdf integration loads PDF from path (including Chinese paths)",
+        "PdfDocument exposes page_count and get_page_info for MediaBox + rotation",
+        "PageInfo struct matches spec.md definition",
+        "Basic unit tests pass",
+        "Typecheck passes",
+        "cargo clippy --workspace --all-targets -- -D warnings passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Current skeleton has basic open + page_count + get_page_info. Needs polishing of page iteration and error handling."
+    },
+    {
+      "id": "US-002",
+      "title": "Integrate pdfium-render for page rasterization",
+      "description": "As a user, I want PDF pages rendered to RGBA bitmaps so that the GUI can display actual page content.",
+      "acceptanceCriteria": [
+        "pdfium-render added as dependency in pdf_core",
+        "RenderedPage struct implemented",
+        "Function to render specific page at given zoom/DPI",
+        "Handles CJK fonts via system/Pdfium",
+        "Typecheck passes",
+        "Tests pass for basic rendering (with test PDF or mock)"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "See spec.md §6 and plan.md M1. Requires Pdfium DLL handling for Windows."
+    },
+    {
+      "id": "US-003",
+      "title": "Display PDF page in eframe GUI",
+      "description": "As a user, I want to see the first page of a loaded PDF rendered in the application window.",
+      "acceptanceCriteria": [
+        "pdf_gui can load a PDF via pdf_core",
+        "Page texture uploaded to egui",
+        "Basic zoom and pan works on the displayed page",
+        "Window title shows filename and page number",
+        "Typecheck passes",
+        "Verify in browser using browser/devtools skill (or manual run)"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "M1 completion milestone."
+    },
+    {
+      "id": "US-004",
+      "title": "Implement basic navigation (next/prev page, zoom)",
+      "description": "As a user, I want to navigate between pages and zoom the view.",
+      "acceptanceCriteria": [
+        "Toolbar or keyboard shortcuts for page navigation",
+        "Zoom in/out/fit controls",
+        "Smooth rendering without excessive re-renders",
+        "Typecheck passes",
+        "Tests pass"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "M2 Edit layer foundation",
+      "description": "As a developer, I want an in-memory edit layer so that user annotations are not immediately written to the PDF.",
+      "acceptanceCriteria": [
+        "EditLayer and PageEdit structs defined in pdf_core",
+        "Supports TextAnnotation and ImagePlacement placeholders",
+        "Coordinate conversion helpers between PDF and screen",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "See spec.md §5.1 and plan.md M2."
+    }
+  ]
+}

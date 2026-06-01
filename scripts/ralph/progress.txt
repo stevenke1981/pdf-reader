@@ -1,0 +1,19 @@
+# Ralph Progress for pdf-reader
+
+Branch: ralph/pdf-reader-core
+Started: 2026-06-01
+
+## Codebase Patterns
+- Use codebase-memory-mcp graph tools first for exploration (search_graph, trace_call_path).
+- Prefer small, verifiable steps with `cargo check --workspace` after every change.
+- All AI commits must include Co-Authored-By: Grok Build <grok-build-0.1@x.ai>
+- Follow AGENTS.md strictly: fmt → check → test → clippy -D after changes.
+- Keep pdf_core free of GUI deps; pdf_gui only for egui/eframe.
+- PDF coordinates: origin bottom-left, Y up. Screen: top-left, Y down.
+
+## [2026-06-01  initial setup]
+- Created scripts/ralph/prd.json from plan.md + spec.md
+- Broke M1-M2 into small stories (US-001 to US-005)
+- Current state: M0 complete (workspace + eframe blank window + basic lopdf loading skeleton)
+- Next: Start with highest priority unfinished story (US-001)
+---

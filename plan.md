@@ -195,6 +195,16 @@ pdf_editor_workspace/
   - 額外 M0 項目：建立 README.md（說明目前狀態、快速開始指令、強制閱讀文件順序）。
   - 風險：仍為極簡骨架；無 PDF 載入、無 CJK 字型、無真實互動。下一階段（M1）需整合 pdfium-render 與實際文件渲染。
 
+## Ralph Autonomous Development Setup
+
+Ralph skill is now active for this project:
+- `scripts/ralph/prd.json` contains ordered user stories derived from plan.md + spec.md.
+- `scripts/ralph/progress.txt` tracks per-iteration learnings and patterns.
+- Use `.opencode/skills/ralph/scripts/Invoke-RalphOpenCode.ps1` (or manual `opencode run`) for one-story-per-iteration autonomous execution.
+- Each iteration must: pick next `passes: false` story, implement, run full verification, commit only if clean, mark `passes: true`, update progress.txt.
+
+See `.opencode/skills/ralph/SKILL.md` for full contract.
+
 ## M1 進行中微步（Agent Documentation 延伸）
 
 - [x] 2026-06-01（M1 第一微步）：在 pdf_core 新增 lopdf 依賴 + 最小 PdfDocument::open + page_count + 單元測試。
