@@ -148,15 +148,21 @@ When running a Ralph iteration manually or through the script, follow this contr
 
 1. Read `scripts/ralph/prd.json`.
 2. Read `scripts/ralph/progress.txt`, especially `## Codebase Patterns`.
-3. Ensure the current git branch matches `branchName`; create it from the current base if missing.
-4. Pick the highest-priority story where `passes` is `false`.
-5. Implement only that story.
-6. Run the project's relevant checks.
-7. Add reusable discoveries to nearby `AGENTS.md` files only when they help future work.
-8. Commit all story changes with `feat: [Story ID] - [Story Title]` only after checks pass.
-9. Update that story to `passes: true`.
-10. Append a progress entry to `scripts/ralph/progress.txt`.
-11. Keep `scripts/ralph/goal_state.json` current when it exists. Use status `running`, `complete`, `blocked`, or `iteration_limit`.
+3. If `codebase-memory-mcp` tools are available, prefer `search_graph`, `trace_path`, and `get_code_snippet` for code discovery before falling back to text search.
+4. Ensure the current git branch matches `branchName`; create it from the current base if missing.
+5. Pick the highest-priority story where `passes` is `false`.
+6. Implement only that story.
+7. Run the project's relevant checks.
+8. After checks pass, update the codebase knowledge graph with `codebase-memory-mcp`:
+   - Call `index_repository(repo_path=<current repo path>, mode="moderate", persistence=true)`.
+   - Then call `index_status(project=<indexed project name>)` when possible.
+   - Keep `.codebase-memory/graph.db.zst` if it is produced; include it in the story commit.
+   - If MCP indexing is unavailable, record the skip reason in `progress.txt` but do not mark the story blocked solely because indexing was unavailable.
+9. Add reusable discoveries to nearby `AGENTS.md` files only when they help future work.
+10. Commit all story changes with `feat: [Story ID] - [Story Title]` only after checks and knowledge-graph update pass or are explicitly recorded as skipped.
+11. Update that story to `passes: true`.
+12. Append a progress entry to `scripts/ralph/progress.txt`.
+13. Keep `scripts/ralph/goal_state.json` current when it exists. Use status `running`, `complete`, `blocked`, or `iteration_limit`.
 
 Progress entry format:
 
@@ -165,6 +171,8 @@ Progress entry format:
 - What was implemented
 - Files changed
 - Checks run
+- Codebase memory update:
+  - [index_repository/index_status result, or skip reason]
 - Learnings for future iterations:
   - [Reusable pattern or gotcha]
 ---

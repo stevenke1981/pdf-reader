@@ -1,0 +1,11 @@
+{
+    "schema_version": 1,
+    "commit": "",
+    "indexed_at": "2026-06-01T08:30:30Z",
+    "project": "D-pdf-reader",
+    "nodes": 320,
+    "edges": 435,
+    "original_size": 1638400,
+    "compressed_size": 220133,
+    "compression_level": 9
+}

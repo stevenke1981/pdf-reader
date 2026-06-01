@@ -31,9 +31,11 @@ Required behavior:
 2. If progress.txt proves a story is complete but prd.json still has passes=false, reconcile prd.json first.
 3. Do exactly one unfinished story in this iteration.
 4. Run the project-required verification commands.
-5. If checks pass, set that story passes=true, append progress.txt, update goal_state.json, and commit with feat: [Story ID] - [Story Title].
-6. If all stories are complete, reply exactly <promise>COMPLETE</promise>.
-7. If genuinely blocked, reply exactly <promise>BLOCKED</promise> and write the blocker to progress.txt.
+5. If checks pass and codebase-memory-mcp tools are available, update the codebase knowledge graph with index_repository(repo_path=this repository, mode="moderate", persistence=true), then check index_status when possible.
+6. Record the codebase memory update result or skip reason in progress.txt.
+7. If checks pass, set that story passes=true, append progress.txt, update goal_state.json, and commit with feat: [Story ID] - [Story Title]. Include .codebase-memory/graph.db.zst in the commit when produced.
+8. If all stories are complete, reply exactly <promise>COMPLETE</promise>.
+9. If genuinely blocked, reply exactly <promise>BLOCKED</promise> and write the blocker to progress.txt.
 
 Do not stop to ask what to do next while any story remains passes=false.`
 }
