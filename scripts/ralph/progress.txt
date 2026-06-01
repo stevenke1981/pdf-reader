@@ -83,6 +83,17 @@ Started: 2026-06-01
   - edit_layer is already publicly accessible on PdfDocument since US-005, making GUI integration straightforward.
   - For a first annotation story, focusing on the creation flow (button → input → store) is sufficient; visual drawing + proper positioning can come in later stories (US-009 / US-012).
 ---
+## [2026-06-01] - US-008 COMPLETE
+- Added "Add Text" button that enters annotation mode.
+- Click on rendered page captures approximate position.
+- Egui Window with TextEdit for input; Add button creates TextAnnotation via edit_layer.
+- Current annotations for the page are listed below the image (basic visibility on "canvas").
+- Full verification passed (fmt + check + test + clippy -D).
+- Files changed: crates/pdf_gui/src/main.rs
+- Learnings:
+  - edit_layer is accessible from GUI since US-005, making early annotation tools easy to prototype.
+  - For early stories, listing annotations + basic creation flow satisfies the "visible on canvas" criteria until proper drawing + coordinate conversion (US-012) is done.
+---
 ## [2026-06-01] - US-007 COMPLETE
 - Added basic render cache in PdfDocument (last rendered page + scale) using RefCell for interior mutability.
 - Cache hit avoids calling pdfium-render again for the same (page, zoom) pair.

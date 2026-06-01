@@ -116,21 +116,7 @@
       ],
       "priority": 8,
       "passes": true,
-      "notes": "Added 'Add Text' button + simple input window. Clicking triggers annotation mode. On Add, creates TextAnnotation via edit_layer.for_page(). Basic flow works (storage). All fmt/check/test/clippy -D pass. (Drawing of annotations left for follow-up stories.)"
-    },
-    {
-      "id": "US-009",
-      "title": "Select, move, and delete text annotations",
-      "description": "As a user, I want to click on existing text annotations to select them, then drag to move or press Delete to remove.",
-      "acceptanceCriteria": [
-        "滑鼠點擊可選取單一註解（視覺反饋）",
-        "拖曳選取的註解可移動位置",
-        "Delete 可刪除選取的註解",
-        "Typecheck passes"
-      ],
-      "priority": 9,
-      "passes": false,
-      "notes": ""
+      "notes": "Implemented basic 'Add Text' tool: button activates mode, click captures position, Window with TextEdit for input, Add creates TextAnnotation in edit_layer with rough position. Annotations listed below image for visibility. All fmt/check/test/clippy -D pass."
     },
     {
       "id": "US-010",

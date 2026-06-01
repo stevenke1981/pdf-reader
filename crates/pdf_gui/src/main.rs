@@ -171,11 +171,17 @@ impl eframe::App for PdfApp {
                             ui.horizontal(|ui| {
                                 if ui.button("Add").clicked() && !self.pending_text.trim().is_empty() {
                                     if let Some(pdf) = &mut self.pdf {
+                                        // Use captured click position if available, else default
+                                        let (x, y) = if let Some(pos) = self.pending_pos {
+                                            (pos.x / self.zoom, pos.y / self.zoom)
+                                        } else {
+                                            (50.0, 50.0)
+                                        };
                                         let rect = pdf_core::PdfRect {
-                                            x: 50.0,
-                                            y: 50.0,
-                                            width: 200.0,
-                                            height: 30.0,
+                                            x,
+                                            y,
+                                            width: 180.0,
+                                            height: 28.0,
                                         };
                                         let color = pdf_core::PdfColor { r: 0, g: 0, b: 0 };
                                         pdf.edit_layer.for_page(self.current_page)
@@ -192,6 +198,17 @@ impl eframe::App for PdfApp {
                                 }
                             });
                         });
+                }
+
+                // Draw existing annotations for current page (basic, for US-008)
+                if let Some(pdf) = &self.pdf {
+                    if let Some(page_edit) = pdf.edit_layer.get_page(self.current_page) {
+                        for obj in &page_edit.objects {
+                            if let pdf_core::EditObject::Text(ann) = obj {
+                                ui.label(format!("Annotation: {} @ ({:.0},{:.0})", ann.text, ann.rect.x, ann.rect.y));
+                            }
+                        }
+                    }
                 }
             } else {
                 ui.label("No PDF loaded. Enter path above and click Load.");
