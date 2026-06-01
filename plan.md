@@ -205,6 +205,10 @@ pdf_editor_workspace/
     - `cargo clippy --workspace --all-targets -- -D warnings`：通過（無錯誤）。
   - 驗收：符合 AGENTS.md「小步提交 + 每次變更 cargo check 驗證」 + plan.md M1「PDF 文件載入、頁數讀取」。
   - 風險：目前只回傳 page_count，PageInfo 結構尚未實作（見 document.rs TODO）。內部 Document 未使用（預期，M1 後續會擴充）。
+- [x] 2026-06-01（M1 第二微步）：實作 `get_page_info(index)` 從 lopdf 解析 MediaBox 與 /Rotate，填入 PageInfo。
+  - 驗證指令結果：完整序列 `fmt && check && test && clippy -D warnings` 全部通過（修正了 2 個 clippy::unnecessary_cast 後乾淨）。
+  - 驗收：PageInfo 結構可用（寬高、旋轉）。後續可擴充 CropBox 等。
+  - 風險：頁面迭代邏輯（values() 取法）為 skeleton 版本，實際大型 PDF 或特殊結構可能需用 page_iter() 改善（TODO 標註）。
   - 風險：仍為 placeholder（無真實 eframe / pdfium 依賴）；GUI 僅印出文字，尚未開窗。詳細依賴版本與 eframe 啟動程式碼見 spec.md 與後續 M1。
 - 後續代理工作時必須先讀 AGENTS.md（已內建此要求）。
 

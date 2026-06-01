@@ -9,6 +9,15 @@
 2. `spec.md`
 3. 本 `AGENTS.md`
 
+## OpenCode Skills
+
+本專案提供 project-local OpenCode skills：
+
+1. `.opencode/skills/prd/SKILL.md`：建立 Product Requirements Document。
+2. `.opencode/skills/ralph/SKILL.md`：把 PRD 轉為 Ralph `prd.json`，並用 OpenCode 逐一實作 user stories。
+
+使用 OpenCode / Grok build model 時，若任務涉及需求拆解、PRD、長任務自動迭代或 `prd.json`，必須先載入對應 skill。Ralph 執行狀態放在 `scripts/ralph/`；每次迭代只完成一個 story，通過檢查後才可標記 `passes: true`。
+
 文件衝突時優先順序：
 1. 使用者最新明確指示
 2. `AGENTS.md`
