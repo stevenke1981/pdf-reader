@@ -28,3 +28,14 @@ Started: 2026-06-01
   - Page iteration in lopdf 0.31: use .values() for ObjectId
 ---
 
+## [2026-06-01 later] - US-002 (stub)
+- Added pdfium-render = "0.8" to pdf_core/Cargo.toml
+- Added RenderedPage struct + render_page() stub (white placeholder sized from PageInfo)
+- Full verification sequence passes cleanly after fixing one clippy unused_mut
+- Files changed: crates/pdf_core/Cargo.toml, crates/pdf_core/src/document.rs, crates/pdf_core/src/lib.rs
+- Learnings for future iterations:
+  - pdfium-render pulls many transitive deps (image, etc.) — expect longer first build
+  - Always make stubs compile under -D warnings immediately
+  - Runtime pdfium.dll requirement noted for later Windows packaging
+---
+

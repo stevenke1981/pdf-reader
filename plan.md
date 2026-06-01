@@ -219,6 +219,14 @@ See `.opencode/skills/ralph/SKILL.md` for full contract.
   - 驗證指令結果：完整序列 `fmt && check && test && clippy -D warnings` 全部通過（修正了 2 個 clippy::unnecessary_cast 後乾淨）。
   - 驗收：PageInfo 結構可用（寬高、旋轉）。後續可擴充 CropBox 等。
   - 風險：頁面迭代邏輯（values() 取法）為 skeleton 版本，實際大型 PDF 或特殊結構可能需用 page_iter() 改善（TODO 標註）。
+- [x] 2026-06-01（US-002 第一微步）：加入 pdfium-render 0.8 依賴 + RenderedPage struct + render_page() stub（目前回傳白色 placeholder）。
+  - 驗證指令結果：完整序列通過（修正 1 個 clippy unused_mut 後乾淨）。
+    - `cargo fmt --all`：通過
+    - `cargo check --workspace`：通過
+    - `cargo test --workspace`：通過（既有測試）
+    - `cargo clippy --workspace --all-targets -- -D warnings`：通過
+  - 驗收：依賴可解析，stub 編譯通過，符合 plan.md M1「整合 Pdfium 將 PDF 頁面渲染為 RGBA bitmap」。
+  - 風險：pdfium.dll 執行期需求尚未處理（Windows 發佈時需包含）。真實渲染邏輯待後續微步實作。
   - 風險：仍為 placeholder（無真實 eframe / pdfium 依賴）；GUI 僅印出文字，尚未開窗。詳細依賴版本與 eframe 啟動程式碼見 spec.md 與後續 M1。
 - 後續代理工作時必須先讀 AGENTS.md（已內建此要求）。
 

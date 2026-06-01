@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 lopdf = "0.31"  # PDF structure parsing & modification (M1+)
+pdfium-render = "0.8"  # PDF page rendering to RGBA (M1+). Requires pdfium.dll on Windows.
 
-# TODO (M1+): pdfium-render for rendering, thiserror/anyhow for errors, image crate
+# TODO (M1+): thiserror/anyhow for proper errors, image crate for post-processing
 # Keep this crate free of GUI dependencies (eframe/arboard stay in pdf_gui).

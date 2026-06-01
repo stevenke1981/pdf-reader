@@ -95,6 +95,39 @@ pub struct PageInfo {
     // TODO: CropBox, BleedBox, etc. when needed
 }
 
+/// Basic rendered page result (M1 target).
+/// TODO: Replace with real pdfium-render output. Currently a stub.
+#[derive(Debug)]
+pub struct RenderedPage {
+    pub width_px: u32,
+    pub height_px: u32,
+    pub rgba: Vec<u8>, // Premultiplied RGBA
+}
+
+impl PdfDocument {
+    /// Render a page to RGBA bitmap at given scale.
+    /// TODO (M1 continuation): Implement with pdfium-render + proper DPI/zoom handling.
+    /// For now returns a placeholder white image sized from PageInfo.
+    pub fn render_page(&self, index: usize, scale: f32) -> Result<RenderedPage, String> {
+        let info = self
+            .get_page_info(index)
+            .ok_or_else(|| "Invalid page index".to_string())?;
+
+        let width_px = (info.width_pt * scale).max(1.0) as u32;
+        let height_px = (info.height_pt * scale).max(1.0) as u32;
+        let pixel_count = (width_px as usize) * (height_px as usize);
+        let rgba = vec![255u8; pixel_count * 4]; // White placeholder (TODO: real render)
+
+        // TODO: Call pdfium to actually render the page content here.
+
+        Ok(RenderedPage {
+            width_px,
+            height_px,
+            rgba,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

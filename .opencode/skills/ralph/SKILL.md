@@ -93,7 +93,21 @@ If the branch differs and `progress.txt` has useful content:
 
 ## OpenCode Autonomous Loop
 
-This skill includes a Windows helper script:
+You can use Ralph directly inside OpenCode by loading this skill and asking it to continue the goal:
+
+```text
+Load the ralph skill.
+Run Ralph Goal Mode for this repository.
+Continue scripts/ralph/prd.json from the highest-priority story where passes=false.
+Do exactly one story, verify it, update prd.json/progress.txt, and commit if checks pass.
+If all stories are complete, reply <promise>COMPLETE</promise>.
+```
+
+Direct OpenCode usage should not require specifying a model. Use whatever model the current OpenCode session is already using.
+
+## Optional PowerShell Runner
+
+This skill also includes a Windows helper script that works like a durable goal runner outside the TUI:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .opencode/skills/ralph/scripts/Invoke-RalphOpenCode.ps1 -MaxIterations 10
@@ -105,7 +119,28 @@ Optional parameters:
 powershell -ExecutionPolicy Bypass -File .opencode/skills/ralph/scripts/Invoke-RalphOpenCode.ps1 -MaxIterations 10 -Model "provider/model" -Agent "build"
 ```
 
+The runner does not set a model by default. If you pass `-Model`, use the full OpenCode model id from `opencode models`, such as `xai/grok-build-0.1` or `openrouter/x-ai/grok-build-0.1`.
+
+If this skill is installed globally, pass the target repository:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE/.config/opencode/skills/ralph/scripts/Invoke-RalphOpenCode.ps1" -ProjectPath "D:/path/to/repo" -MaxIterations 10
+```
+
 The script calls `opencode run` repeatedly. Each run gets a fresh prompt and should complete exactly one unfinished story.
+
+Goal state is written to:
+
+```text
+scripts/ralph/goal_state.json
+```
+
+Possible statuses:
+
+- `running`
+- `complete`
+- `blocked`
+- `iteration_limit`
 
 ## Per-Iteration Agent Instructions
 
@@ -121,6 +156,7 @@ When running a Ralph iteration manually or through the script, follow this contr
 8. Commit all story changes with `feat: [Story ID] - [Story Title]` only after checks pass.
 9. Update that story to `passes: true`.
 10. Append a progress entry to `scripts/ralph/progress.txt`.
+11. Keep `scripts/ralph/goal_state.json` current when it exists. Use status `running`, `complete`, `blocked`, or `iteration_limit`.
 
 Progress entry format:
 

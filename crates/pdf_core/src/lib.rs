@@ -5,5 +5,5 @@
 
 pub mod document;
 
-pub use document::{PageInfo, PdfDocument};
+pub use document::{PageInfo, PdfDocument, RenderedPage};
 // TODO (M1+): pub mod render; pub mod edit; pub mod export; pub mod error;
