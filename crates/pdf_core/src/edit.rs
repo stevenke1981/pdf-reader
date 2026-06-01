@@ -107,6 +107,18 @@ impl PageEdit {
         self.objects.push(EditObject::Image(img));
         id
     }
+
+    pub fn update_text(&mut self, id: EditObjectId, new_text: String) -> bool {
+        for obj in &mut self.objects {
+            if let EditObject::Text(ann) = obj {
+                if ann.id == id {
+                    ann.text = new_text;
+                    return true;
+                }
+            }
+        }
+        false
+    }
 }
 
 /// Top-level edit layer for a document (in-memory, non-destructive).
@@ -140,6 +152,14 @@ impl EditLayer {
                 EditObject::Image(i) => i.id != id,
             });
             before != page.objects.len()
+        } else {
+            false
+        }
+    }
+
+    pub fn update_text(&mut self, page_index: usize, id: EditObjectId, new_text: String) -> bool {
+        if let Some(page) = self.page_edits.get_mut(&page_index) {
+            page.update_text(id, new_text)
         } else {
             false
         }

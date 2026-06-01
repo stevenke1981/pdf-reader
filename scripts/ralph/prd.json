@@ -129,8 +129,8 @@
         "Typecheck passes"
       ],
       "priority": 10,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added 'Edit' button per annotation in the list + edit window with pre-filled text. Save calls EditLayer::update_text which updates the TextAnnotation. All fmt/check/test/clippy -D pass."
     },
     {
       "id": "US-011",

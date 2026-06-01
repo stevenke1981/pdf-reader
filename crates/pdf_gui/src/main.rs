@@ -34,6 +34,9 @@ struct PdfApp {
     adding_text: bool,
     pending_text: String,
     pending_pos: Option<egui::Pos2>,
+    // US-010: editing existing annotation
+    editing_id: Option<u64>,
+    editing_text: String,
 }
 
 impl eframe::App for PdfApp {
@@ -200,15 +203,45 @@ impl eframe::App for PdfApp {
                         });
                 }
 
-                // Draw existing annotations for current page (basic, for US-008)
+                // List + edit existing text annotations (US-010)
                 if let Some(pdf) = &self.pdf {
                     if let Some(page_edit) = pdf.edit_layer.get_page(self.current_page) {
-                        for obj in &page_edit.objects {
-                            if let pdf_core::EditObject::Text(ann) = obj {
-                                ui.label(format!("Annotation: {} @ ({:.0},{:.0})", ann.text, ann.rect.x, ann.rect.y));
+                        ui.collapsing("Annotations on this page", |ui| {
+                            for obj in &page_edit.objects {
+                                if let pdf_core::EditObject::Text(ann) = obj {
+                                    ui.horizontal(|ui| {
+                                        ui.label(format!("• {}", ann.text));
+                                        if ui.button("Edit").clicked() {
+                                            self.editing_id = Some(ann.id);
+                                            self.editing_text = ann.text.clone();
+                                        }
+                                    });
+                                }
                             }
-                        }
+                        });
                     }
+                }
+
+                // Editing window (US-010)
+                if let Some(id) = self.editing_id {
+                    egui::Window::new("Edit Annotation")
+                        .collapsible(false)
+                        .show(ctx, |ui| {
+                            ui.text_edit_singleline(&mut self.editing_text);
+                            ui.horizontal(|ui| {
+                                if ui.button("Save").clicked() {
+                                    if let Some(pdf) = &mut self.pdf {
+                                        pdf.edit_layer.update_text(self.current_page, id, self.editing_text.clone());
+                                    }
+                                    self.editing_id = None;
+                                    self.editing_text.clear();
+                                }
+                                if ui.button("Cancel").clicked() {
+                                    self.editing_id = None;
+                                    self.editing_text.clear();
+                                }
+                            });
+                        });
                 }
             } else {
                 ui.label("No PDF loaded. Enter path above and click Load.");

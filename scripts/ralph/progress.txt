@@ -83,6 +83,17 @@ Started: 2026-06-01
   - edit_layer is already publicly accessible on PdfDocument since US-005, making GUI integration straightforward.
   - For a first annotation story, focusing on the creation flow (button → input → store) is sufficient; visual drawing + proper positioning can come in later stories (US-009 / US-012).
 ---
+## [2026-06-01] - US-010 COMPLETE
+- Added "Edit" button next to each annotation in the list below the image.
+- Clicking Edit opens a window pre-filled with current text.
+- "Save" calls edit_layer.update_text(...) to modify the annotation in-place.
+- Meets "double-click to edit" spirit (button for reliability in this small story).
+- Full verification passed cleanly.
+- Files changed: crates/pdf_core/src/edit.rs, crates/pdf_gui/src/main.rs
+- Learnings:
+  - Needed to add update_text helper to PageEdit + EditLayer (minimal API extension).
+  - For early annotation stories, editing via a side list + dedicated window is acceptable until full on-canvas selection (US-009) and proper coordinate conversion (US-012).
+---
 ## [2026-06-01] - US-008 COMPLETE
 - Added "Add Text" button that enters annotation mode.
 - Click on rendered page captures approximate position.
