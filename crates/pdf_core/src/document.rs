@@ -10,6 +10,7 @@
 //! All persistent objects must use PDF coordinate system (origin bottom-left, Y up).
 
 use lopdf::Document;
+use pdfium_render::prelude::*;
 use std::path::Path;
 
 /// Error type for pdf_core document operations (M1).
@@ -132,21 +133,38 @@ pub struct RenderedPage {
 }
 
 impl PdfDocument {
-    /// Render a page to RGBA bitmap at given scale.
-    /// TODO (M1 continuation): Implement with pdfium-render + proper DPI/zoom handling.
-    /// For now returns a placeholder white image sized from PageInfo.
+    /// Render a page to RGBA bitmap at given scale using real Pdfium.
     pub fn render_page(&self, index: usize, scale: f32) -> Result<RenderedPage, PdfError> {
         let info = self
             .get_page_info(index)
             .ok_or(PdfError::PageNotFound(index))?;
 
-        // Real pdfium render not yet wired (requires pdfium.dll at runtime on Windows).
-        // This calculates correct dimensions and returns a placeholder.
-        // Full pdfium integration in next micro-step.
         let width_px = (info.width_pt * scale).max(1.0) as u32;
         let height_px = (info.height_pt * scale).max(1.0) as u32;
-        let pixel_count = (width_px as usize) * (height_px as usize);
-        let rgba = vec![255u8; pixel_count * 4]; // White placeholder
+
+        // Try to bind and render with Pdfium (requires pdfium.dll on Windows)
+        let pdfium = Pdfium::new(
+            Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path("./"))
+                .or_else(|_| Pdfium::bind_to_system_library())
+                .map_err(|e| PdfError::RenderFailed(format!(
+                    "Failed to load pdfium library. On Windows you must place pdfium.dll next to the executable or in PATH. Error: {}", e
+                )))?,
+        );
+
+        let document = pdfium.load_pdf_from_file(&self.path, None).map_err(|e| {
+            PdfError::RenderFailed(format!("Failed to open PDF with Pdfium: {}", e))
+        })?;
+
+        let page = document
+            .pages()
+            .get(index as u16)
+            .map_err(|e| PdfError::RenderFailed(format!("Failed to get page {}: {}", index, e)))?;
+
+        let bitmap = page
+            .render(width_px as i32, height_px as i32, None)
+            .map_err(|e| PdfError::RenderFailed(format!("Pdfium render failed: {}", e)))?;
+
+        let rgba = bitmap.as_raw_bytes().to_vec();
 
         Ok(RenderedPage {
             width_px,

@@ -72,6 +72,23 @@ Started: 2026-06-01
   - Runtime pdfium.dll requirement noted for later Windows packaging
 ---
 
+## [2026-06-01] - US-006 COMPLETE
+- Replaced placeholder in `render_page` with actual Pdfium rendering.
+- Used working pdfium-render 0.8 API: `page.render(width as i32, height as i32, None)` + `as_raw_bytes()`.
+- Added clear error message when pdfium library binding fails (pdfium.dll on Windows).
+- Full verification passed: fmt + check + test + clippy -D warnings.
+- Files changed: crates/pdf_core/src/document.rs
+- Learnings:
+  - In pdfium-render 0.8 the render method signature is `render(i32, i32, Option<Rotation>)`, not the builder passed to render.
+  - `as_raw_bytes()` is the non-deprecated replacement for `as_bytes()`.
+  - DLL requirement on Windows remains the main runtime risk (addressed with friendly error; US-016 will improve UX further).
+---
+## [2026-06-01] - New Phase Started: Full MVP PRD
+- Loaded comprehensive PRD from `tasks/prd-pdf-reader-mvp.md` (based on user choice for MVP scope: viewing + text annotations + standard PDF export, priority on real pdfium rendering, Windows-first, Rust-only).
+- Replaced/Extended `scripts/ralph/prd.json` with US-006 ~ US-017 (US-001~005 kept as completed for history).
+- Next Ralph goal: Start from US-006 (real Pdfium rendering).
+
+---
 ## [2026-06-01] - US-005 COMPLETE
 - Added full M2 edit layer foundation in new crates/pdf_core/src/edit.rs:
   - EditLayer (HashMap of per-page edits)

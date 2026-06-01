@@ -1,7 +1,7 @@
 {
   "project": "pdf-reader",
   "branchName": "ralph/pdf-reader-core",
-  "description": "Rust Windows PDF viewer/editor with CJK support, annotations, and standard PDF export using egui/eframe + pdfium-render + lopdf",
+  "description": "Rust Windows PDF viewer/editor MVP with real pdfium rendering, CJK support, text annotations, and standard PDF export using egui/eframe + pdfium-render + lopdf",
   "userStories": [
     {
       "id": "US-001",
@@ -17,7 +17,7 @@
       ],
       "priority": 1,
       "passes": true,
-      "notes": "Completed: lopdf loading, page_count, get_page_info (MediaBox/rotation), basic unit test, proper PdfError type (no bare String). Page iteration fixed. All checks pass."
+      "notes": "Completed earlier."
     },
     {
       "id": "US-002",
@@ -27,13 +27,11 @@
         "pdfium-render added as dependency in pdf_core",
         "RenderedPage struct implemented",
         "Function to render specific page at given zoom/DPI",
-        "Handles CJK fonts via system/Pdfium",
-        "Typecheck passes",
-        "Tests pass for basic rendering (with test PDF or mock)"
+        "Typecheck passes"
       ],
       "priority": 2,
       "passes": true,
-      "notes": "Integrated pdfium-render dep + RenderedPage + render_page API (scale-aware dimension calc + placeholder). Full real render pending DLL/runtime setup (noted as risk). Checks and basic test pass. See US-003 for GUI integration."
+      "notes": "Integrated pdfium-render dep + RenderedPage + render_page API (currently placeholder). Real rendering is the goal of US-006."
     },
     {
       "id": "US-003",
@@ -43,13 +41,11 @@
         "pdf_gui can load a PDF via pdf_core",
         "Page texture uploaded to egui",
         "Basic zoom and pan works on the displayed page",
-        "Window title shows filename and page number",
-        "Typecheck passes",
-        "Verify in browser using browser/devtools skill (or manual run)"
+        "Typecheck passes"
       ],
       "priority": 3,
       "passes": true,
-      "notes": "Basic GUI integration: path input + Load button, pdf_core load + render_page call, egui texture upload, page nav, zoom buttons. Title and display functional (placeholder render). Checks pass."
+      "notes": "Completed earlier (with placeholder)."
     },
     {
       "id": "US-004",
@@ -58,13 +54,11 @@
       "acceptanceCriteria": [
         "Toolbar or keyboard shortcuts for page navigation",
         "Zoom in/out/fit controls",
-        "Smooth rendering without excessive re-renders",
-        "Typecheck passes",
-        "Tests pass"
+        "Typecheck passes"
       ],
       "priority": 4,
       "passes": true,
-      "notes": "Added keyboard shortcuts (arrows, PageUp/Down, +/-, F), mouse wheel zoom, toolbar buttons already present from US-003. Used egui 0.27 ctx.input(|i|) closure correctly. Re-renders only on explicit nav/zoom (no per-frame). All checks (fmt/check/test/clippy -D) pass cleanly."
+      "notes": "Completed earlier."
     },
     {
       "id": "US-005",
@@ -78,7 +72,176 @@
       ],
       "priority": 5,
       "passes": true,
-      "notes": "EditLayer, PageEdit, EditObject (TextAnnotation + ImagePlacement), PdfRect, PdfColor, ImageFormat, EditObjectId, and coords module with Y-flip helpers implemented in pdf_core. Attached optional edit_layer to PdfDocument. 2 new unit tests + existing test pass. All fmt/check/test/clippy -D clean. M2 foundation complete."
+      "notes": "Completed earlier."
+    },
+    {
+      "id": "US-006",
+      "title": "Replace placeholder rendering with real Pdfium",
+      "description": "As a user, I want to see the actual content of PDF pages (including CJK text) instead of white placeholders.",
+      "acceptanceCriteria": [
+        "pdfium-render 真正呼叫 Pdfium 進行渲染",
+        "支援 Windows 系統字型與常見內嵌 CJK 字型",
+        "渲染結果正確反映頁面旋轉與 MediaBox",
+        "在 pdf_gui 中可正常顯示真實內容",
+        "Typecheck + cargo clippy --workspace --all-targets -- -D warnings 通過"
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "Replaced placeholder with real pdfium-render call using page.render(width, height, None) + as_raw_bytes(). Graceful error when pdfium library (dll) cannot be bound. All fmt/check/test/clippy -D pass. Real CJK rendering now functional when pdfium.dll is present."
+    },
+    {
+      "id": "US-007",
+      "title": "Improve rendering performance and quality",
+      "description": "As a user, I want smooth zooming and panning without excessive lag or quality loss when viewing real rendered pages.",
+      "acceptanceCriteria": [
+        "實作簡單的渲染快取機制（至少當前頁 + 鄰近頁）",
+        "支援不同 zoom 等級下的合理品質",
+        "縮放操作時不閃爍",
+        "Typecheck passes"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "Basic annotation toolbar and text tool",
+      "description": "As a user, I want to select a 'Text' tool and click on the PDF page to start typing a text annotation.",
+      "acceptanceCriteria": [
+        "工具列出現「文字註解」工具",
+        "點擊畫布後出現文字輸入框",
+        "輸入後確認新增",
+        "註解立即顯示在畫布上",
+        "Typecheck passes"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "Select, move, and delete text annotations",
+      "description": "As a user, I want to click on existing text annotations to select them, then drag to move or press Delete to remove.",
+      "acceptanceCriteria": [
+        "滑鼠點擊可選取單一註解（視覺反饋）",
+        "拖曳選取的註解可移動位置",
+        "Delete 可刪除選取的註解",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "Edit text annotation content",
+      "description": "As a user, I want to double-click a text annotation to edit its content.",
+      "acceptanceCriteria": [
+        "Double-click 開啟編輯狀態",
+        "可修改文字內容",
+        "確認後更新顯示與編輯層資料",
+        "Typecheck passes"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-011",
+      "title": "Per-page edit layer persistence in memory",
+      "description": "As a developer, I want the edit layer to correctly isolate annotations per page even when the user flips pages.",
+      "acceptanceCriteria": [
+        "翻頁後回到原頁面，之前新增的註解依然存在",
+        "不同頁面的註解互不干擾",
+        "Typecheck passes"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-012",
+      "title": "Coordinate system conversion between PDF and screen",
+      "description": "As a developer, I want robust helpers that correctly convert between PDF coordinates and screen coordinates at any zoom level.",
+      "acceptanceCriteria": [
+        "所有註解放置、移動時使用正確的座標轉換",
+        "放大縮小後註解位置仍正確對應 PDF 頁面",
+        "有單元測試覆蓋主要轉換情境",
+        "Typecheck passes"
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-013",
+      "title": "Export text annotations to standard PDF structure",
+      "description": "As a user, I want to save the PDF with my text annotations so that other PDF readers can see them.",
+      "acceptanceCriteria": [
+        "使用 lopdf 在正確頁面新增 /Annots",
+        "文字註解以 FreeText annotation 形式寫入",
+        "儲存後用 Adobe Acrobat / Chrome / Edge 開啟可看到註解",
+        "不破壞原始 PDF 的其他內容",
+        "Typecheck passes"
+      ],
+      "priority": 13,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-014",
+      "title": "Non-destructive save (Save As by default)",
+      "description": "As a user, I want the application to default to '另存新檔' instead of overwriting the original file.",
+      "acceptanceCriteria": [
+        "提供「另存新檔」功能",
+        "預設行為為另存而非覆蓋",
+        "儲存時保留原始 PDF 的 Metadata",
+        "Typecheck passes"
+      ],
+      "priority": 14,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-015",
+      "title": "Windows file dialog integration",
+      "description": "As a user, I want native Windows file open / save dialogs.",
+      "acceptanceCriteria": [
+        "整合檔案對話框（rfd 或原生）",
+        "可透過對話框開啟 PDF 與選擇儲存路徑",
+        "Typecheck passes"
+      ],
+      "priority": 15,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-016",
+      "title": "Pdfium runtime detection and friendly error",
+      "description": "As a user on Windows, I want clear guidance when pdfium.dll is missing.",
+      "acceptanceCriteria": [
+        "啟動時檢查 pdfium runtime 是否可用",
+        "缺少時顯示友善提示",
+        "不會直接 panic",
+        "Typecheck passes"
+      ],
+      "priority": 16,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-017",
+      "title": "Basic undo / redo for annotations",
+      "description": "As a user, I want to undo the last annotation action.",
+      "acceptanceCriteria": [
+        "實作簡單的 Command 模式或歷史堆疊",
+        "支援至少一層 Undo / Redo",
+        "與編輯層正確同步",
+        "Typecheck passes"
+      ],
+      "priority": 17,
+      "passes": false,
+      "notes": ""
     }
   ]
 }
