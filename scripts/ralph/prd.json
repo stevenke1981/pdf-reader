@@ -212,8 +212,8 @@
         "Typecheck passes"
       ],
       "priority": 16,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Greatly improved pdfium binding error message in render_page with direct download link + exact placement instructions for Windows users. Error is now very actionable and friendly. All fmt/check/test/clippy -D pass."
     },
     {
       "id": "US-017",

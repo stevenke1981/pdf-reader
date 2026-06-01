@@ -155,13 +155,25 @@ impl PdfDocument {
         let height_px = (info.height_pt * scale).max(1.0) as u32;
 
         // Try to bind and render with Pdfium (requires pdfium.dll on Windows)
-        let pdfium = Pdfium::new(
+        // US-016: Very clear, actionable error for missing runtime
+        let bind_result =
             Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path("./"))
-                .or_else(|_| Pdfium::bind_to_system_library())
-                .map_err(|e| PdfError::RenderFailed(format!(
-                    "Failed to load pdfium library. On Windows you must place pdfium.dll next to the executable or in PATH. Error: {}", e
-                )))?,
-        );
+                .or_else(|_| Pdfium::bind_to_system_library());
+
+        let pdfium = match bind_result {
+            Ok(library) => Pdfium::new(library),
+            Err(e) => {
+                return Err(PdfError::RenderFailed(
+                    format!(
+                        "pdfium.dll not found.\n\n\
+                         On Windows: Download pdfium.dll (x64) from https://github.com/bblanchon/pdfium-binaries/releases\n\
+                         and place it next to the .exe or in a folder listed in PATH.\n\n\
+                         Technical detail: {}",
+                        e
+                    )
+                ));
+            }
+        };
 
         let document = pdfium.load_pdf_from_file(&self.path, None).map_err(|e| {
             PdfError::RenderFailed(format!("Failed to open PDF with Pdfium: {}", e))

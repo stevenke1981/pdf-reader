@@ -83,6 +83,15 @@ Started: 2026-06-01
   - edit_layer is already publicly accessible on PdfDocument since US-005, making GUI integration straightforward.
   - For a first annotation story, focusing on the creation flow (button → input → store) is sufficient; visual drawing + proper positioning can come in later stories (US-009 / US-012).
 ---
+## [2026-06-01] - US-016 COMPLETE
+- Enhanced the pdfium binding failure path with a much clearer, multi-line error message
+- Includes direct link to pdfium-binaries releases + precise instructions ("place next to .exe or in PATH")
+- Prevents confusing panic and gives users an immediate path to resolution
+- Full verification passed cleanly
+- Files changed: crates/pdf_core/src/document.rs
+- Learnings:
+  - Good error messages are one of the highest-ROI things for Windows-first desktop apps using native libraries.
+---
 ## [2026-06-01] - US-015 COMPLETE
 - Added rfd = "0.14" dependency for native file dialogs (excellent Windows support)
 - "Browse..." button next to PDF Path uses rfd::FileDialog to pick .pdf files
