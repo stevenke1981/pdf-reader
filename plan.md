@@ -232,6 +232,7 @@ See `.opencode/skills/ralph/SKILL.md` for full contract.
 - [x] 2026-06-01: US-003 完成 — pdf_gui 基本整合：路徑輸入 + Load，呼叫 pdf_core 載入與渲染，上傳 egui texture，頁面切換與縮放。所有驗證通過，已標記 passes: true。
   - 風險：仍為 placeholder（無真實 eframe / pdfium 依賴）；GUI 僅印出文字，尚未開窗。詳細依賴版本與 eframe 啟動程式碼見 spec.md 與後續 M1。
 - [x] 2026-06-01: US-004 完成 — 基本導航實作：鍵盤（方向鍵/PageUpDown、+/-、F）、滑鼠滾輪縮放、工具列按鈕。使用 egui 0.27 正確 input 閉包，避免每幀重繪。所有驗證通過，已標記 passes: true。
+- [x] 2026-06-01: US-005 完成 — M2 Edit layer foundation：EditLayer / PageEdit / TextAnnotation / ImagePlacement / PdfRect 等核心型別 + 座標轉換 helpers 實作於 pdf_core。已附加到 PdfDocument。測試與所有驗證通過，已標記 passes: true。
 - 後續代理工作時必須先讀 AGENTS.md（已內建此要求）。
 
 ## 目前狀態備註（供代理參考）

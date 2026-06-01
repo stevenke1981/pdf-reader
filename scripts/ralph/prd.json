@@ -77,8 +77,8 @@
         "Typecheck passes"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "See spec.md §5.1 and plan.md M2."
+      "passes": true,
+      "notes": "EditLayer, PageEdit, EditObject (TextAnnotation + ImagePlacement), PdfRect, PdfColor, ImageFormat, EditObjectId, and coords module with Y-flip helpers implemented in pdf_core. Attached optional edit_layer to PdfDocument. 2 new unit tests + existing test pass. All fmt/check/test/clippy -D clean. M2 foundation complete."
     }
   ]
 }

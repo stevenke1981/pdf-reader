@@ -72,6 +72,26 @@ Started: 2026-06-01
   - Runtime pdfium.dll requirement noted for later Windows packaging
 ---
 
+## [2026-06-01] - US-005 COMPLETE
+- Added full M2 edit layer foundation in new crates/pdf_core/src/edit.rs:
+  - EditLayer (HashMap of per-page edits)
+  - PageEdit with add_text / add_image helpers + object removal
+  - EditObject enum, TextAnnotation, ImagePlacement, PdfRect, PdfColor, ImageFormat, EditObjectId
+  - coords submodule with pdf_y_to_screen, screen_y_to_pdf, point/rect conversions (handles Y flip + zoom)
+- Wired optional pub edit_layer: EditLayer into PdfDocument (non-destructive, default empty)
+- Re-exported all key types from lib.rs
+- Added 2 focused unit tests (edit layer CRUD + coord roundtrip)
+- All changes are pure Rust, no GUI deps
+- Verification: cargo fmt --all + check --workspace + test -p pdf_core (3/3 pass) + clippy -D warnings all clean
+- Files changed: crates/pdf_core/src/lib.rs, crates/pdf_core/src/document.rs, crates/pdf_core/src/edit.rs (new)
+- Learnings:
+  - Keeping edit model completely separate from rendering/loading is the right boundary (GUI will own the interaction state)
+  - Simple HashMap<usize, PageEdit> is sufficient for M2; can evolve to BTreeMap or generational ids later
+  - Coordinate helpers must be pure functions taking explicit page_height + zoom to avoid hidden state
+  - This completes the core data model for future annotation tools and PDF export
+---
+
+
 ## [2026-06-01] - US-004 COMPLETE
 - Implemented full basic navigation per acceptance criteria:
   - Keyboard: ←/→ or PageUp/Down for prev/next page

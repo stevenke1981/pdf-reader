@@ -1,0 +1,232 @@
+use std::collections::HashMap;
+
+/// Unique identifier for edit objects (annotations, images).
+pub type EditObjectId = u64;
+
+/// PDF rectangle in PDF coordinate system (bottom-left origin, Y up).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PdfRect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+/// Simple RGB color for annotations.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PdfColor {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+}
+
+/// Supported image formats for placements (placeholder).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageFormat {
+    Png,
+    Jpeg,
+}
+
+/// Text annotation (M2 placeholder).
+#[derive(Debug, Clone)]
+pub struct TextAnnotation {
+    pub id: EditObjectId,
+    pub text: String,
+    pub rect: PdfRect,
+    pub font_size_pt: f32,
+    pub color: PdfColor,
+}
+
+/// Image placement (M2 placeholder; image_bytes held in memory).
+#[derive(Debug, Clone)]
+pub struct ImagePlacement {
+    pub id: EditObjectId,
+    pub image_bytes: Vec<u8>,
+    pub image_format: ImageFormat,
+    pub rect: PdfRect,
+}
+
+/// One editable object on a page.
+#[derive(Debug, Clone)]
+pub enum EditObject {
+    Text(TextAnnotation),
+    Image(ImagePlacement),
+}
+
+/// Edits for a single page.
+#[derive(Debug, Clone, Default)]
+pub struct PageEdit {
+    pub page_index: usize,
+    pub objects: Vec<EditObject>,
+    next_id: EditObjectId,
+}
+
+impl PageEdit {
+    pub fn new(page_index: usize) -> Self {
+        Self {
+            page_index,
+            objects: Vec::new(),
+            next_id: 1,
+        }
+    }
+
+    pub fn add_text(
+        &mut self,
+        text: String,
+        rect: PdfRect,
+        font_size_pt: f32,
+        color: PdfColor,
+    ) -> EditObjectId {
+        let id = self.next_id;
+        self.next_id += 1;
+        let ann = TextAnnotation {
+            id,
+            text,
+            rect,
+            font_size_pt,
+            color,
+        };
+        self.objects.push(EditObject::Text(ann));
+        id
+    }
+
+    pub fn add_image(
+        &mut self,
+        image_bytes: Vec<u8>,
+        image_format: ImageFormat,
+        rect: PdfRect,
+    ) -> EditObjectId {
+        let id = self.next_id;
+        self.next_id += 1;
+        let img = ImagePlacement {
+            id,
+            image_bytes,
+            image_format,
+            rect,
+        };
+        self.objects.push(EditObject::Image(img));
+        id
+    }
+}
+
+/// Top-level edit layer for a document (in-memory, non-destructive).
+#[derive(Debug, Clone, Default)]
+pub struct EditLayer {
+    pub page_edits: HashMap<usize, PageEdit>,
+}
+
+impl EditLayer {
+    pub fn new() -> Self {
+        Self {
+            page_edits: HashMap::new(),
+        }
+    }
+
+    pub fn for_page(&mut self, page_index: usize) -> &mut PageEdit {
+        self.page_edits
+            .entry(page_index)
+            .or_insert_with(|| PageEdit::new(page_index))
+    }
+
+    pub fn get_page(&self, page_index: usize) -> Option<&PageEdit> {
+        self.page_edits.get(&page_index)
+    }
+
+    pub fn remove_object(&mut self, page_index: usize, id: EditObjectId) -> bool {
+        if let Some(page) = self.page_edits.get_mut(&page_index) {
+            let before = page.objects.len();
+            page.objects.retain(|obj| match obj {
+                EditObject::Text(t) => t.id != id,
+                EditObject::Image(i) => i.id != id,
+            });
+            before != page.objects.len()
+        } else {
+            false
+        }
+    }
+}
+
+/// Coordinate conversion helpers (PDF bottom-left Y-up  <->  screen top-left Y-down).
+/// All functions are pure and take explicit page dimensions + zoom for clarity.
+pub mod coords {
+    /// Convert PDF Y (bottom-up) to screen Y (top-down) for a given page height and zoom.
+    pub fn pdf_y_to_screen(pdf_y: f32, page_height_pt: f32, zoom: f32) -> f32 {
+        (page_height_pt - pdf_y) * zoom
+    }
+
+    /// Convert screen Y to PDF Y.
+    pub fn screen_y_to_pdf(screen_y: f32, page_height_pt: f32, zoom: f32) -> f32 {
+        page_height_pt - (screen_y / zoom)
+    }
+
+    /// Convert a PDF point to screen point (accounting for Y flip and zoom).
+    pub fn pdf_point_to_screen(
+        pdf_x: f32,
+        pdf_y: f32,
+        page_height_pt: f32,
+        zoom: f32,
+    ) -> (f32, f32) {
+        (pdf_x * zoom, pdf_y_to_screen(pdf_y, page_height_pt, zoom))
+    }
+
+    /// Convert a screen point back to PDF point.
+    pub fn screen_point_to_pdf(
+        screen_x: f32,
+        screen_y: f32,
+        page_height_pt: f32,
+        zoom: f32,
+    ) -> (f32, f32) {
+        (
+            screen_x / zoom,
+            screen_y_to_pdf(screen_y, page_height_pt, zoom),
+        )
+    }
+
+    /// Convert PDF rect to screen rect (Y flipped).
+    pub fn pdf_rect_to_screen(
+        rect: super::PdfRect,
+        page_height_pt: f32,
+        zoom: f32,
+    ) -> super::PdfRect {
+        let screen_y = pdf_y_to_screen(rect.y + rect.height, page_height_pt, zoom);
+        super::PdfRect {
+            x: rect.x * zoom,
+            y: screen_y,
+            width: rect.width * zoom,
+            height: rect.height * zoom,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn edit_layer_basic_add_remove() {
+        let mut layer = EditLayer::new();
+        let rect = PdfRect {
+            x: 10.0,
+            y: 20.0,
+            width: 100.0,
+            height: 30.0,
+        };
+        let color = PdfColor { r: 0, g: 0, b: 0 };
+        let id = layer
+            .for_page(0)
+            .add_text("Hello".into(), rect, 12.0, color);
+        assert_eq!(layer.get_page(0).unwrap().objects.len(), 1);
+        assert!(layer.remove_object(0, id));
+        assert_eq!(layer.get_page(0).unwrap().objects.len(), 0);
+    }
+
+    #[test]
+    fn coords_y_flip_roundtrip() {
+        let page_h = 792.0;
+        let zoom = 2.0;
+        let pdf_y = 100.0;
+        let screen_y = coords::pdf_y_to_screen(pdf_y, page_h, zoom);
+        let back = coords::screen_y_to_pdf(screen_y, page_h, zoom);
+        assert!((back - pdf_y).abs() < 0.001);
+    }
+}

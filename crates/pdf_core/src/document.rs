@@ -42,6 +42,8 @@ pub struct PdfDocument {
     inner: Document,
     page_count: usize,
     path: std::path::PathBuf,
+    /// In-memory edit layer (M2 foundation). Non-destructive.
+    pub edit_layer: crate::edit::EditLayer,
 }
 
 impl PdfDocument {
@@ -55,6 +57,7 @@ impl PdfDocument {
             inner: doc,
             page_count,
             path: path_buf,
+            edit_layer: crate::edit::EditLayer::new(),
         })
     }
 

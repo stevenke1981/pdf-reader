@@ -4,6 +4,10 @@
 //! All PDF structure work (lopdf, Pdfium) must live here. No GUI code.
 
 pub mod document;
+pub mod edit;
 
 pub use document::{PageInfo, PdfDocument, PdfError, RenderedPage};
-// TODO (M1+): pub mod render; pub mod edit; pub mod export; pub mod error;
+pub use edit::{
+    coords, EditLayer, EditObject, ImageFormat, ImagePlacement, PageEdit, PdfColor, PdfRect,
+    TextAnnotation,
+};
