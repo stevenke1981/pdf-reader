@@ -192,6 +192,7 @@ pdf_editor_workspace/
   - 後續微步驗證（同日）：移除未使用 import 後，完整序列全部通過。
   - 最終 M0 GUI 驗證（同日）：加入 eframe 0.27 + egui 0.27 + 最小空白視窗程式碼後，完整序列 `cargo fmt --all && cargo check --workspace && cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings` 全部通過（無錯誤、無警告、無 clippy lint）。
   - 驗收達成：符合 plan.md M0「GUI crate 可啟動空白視窗」要求。執行 `cargo run -p pdf_gui` 可開啟標題 "PDF Reader (M0)" 的原生視窗。
+  - 額外 M0 項目：建立 README.md（說明目前狀態、快速開始指令、強制閱讀文件順序）。
   - 風險：仍為極簡骨架；無 PDF 載入、無 CJK 字型、無真實互動。下一階段（M1）需整合 pdfium-render 與實際文件渲染。
   - 風險：仍為 placeholder（無真實 eframe / pdfium 依賴）；GUI 僅印出文字，尚未開窗。詳細依賴版本與 eframe 啟動程式碼見 spec.md 與後續 M1。
 - 後續代理工作時必須先讀 AGENTS.md（已內建此要求）。
