@@ -249,4 +249,35 @@ mod tests {
         let back = coords::screen_y_to_pdf(screen_y, page_h, zoom);
         assert!((back - pdf_y).abs() < 0.001);
     }
+
+    #[test]
+    fn edit_layer_per_page_isolation() {
+        let mut layer = EditLayer::new();
+        let rect = PdfRect {
+            x: 10.0,
+            y: 20.0,
+            width: 100.0,
+            height: 30.0,
+        };
+        let color = PdfColor { r: 0, g: 0, b: 0 };
+
+        let id0 = layer
+            .for_page(0)
+            .add_text("Page0 text".into(), rect, 12.0, color);
+        let id1 = layer
+            .for_page(1)
+            .add_text("Page1 text".into(), rect, 12.0, color);
+
+        assert_eq!(layer.get_page(0).unwrap().objects.len(), 1);
+        assert_eq!(layer.get_page(1).unwrap().objects.len(), 1);
+
+        // Removing from page 0 should not affect page 1
+        assert!(layer.remove_object(0, id0));
+        assert_eq!(layer.get_page(0).unwrap().objects.len(), 0);
+        assert_eq!(layer.get_page(1).unwrap().objects.len(), 1);
+
+        // Page 1 annotation should still be removable independently
+        assert!(layer.remove_object(1, id1));
+        assert_eq!(layer.get_page(1).unwrap().objects.len(), 0);
+    }
 }

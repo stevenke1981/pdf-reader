@@ -142,8 +142,8 @@
         "Typecheck passes"
       ],
       "priority": 11,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added dedicated unit test edit_layer_per_page_isolation proving that annotations on different pages are fully isolated. GUI already uses per-page HashMap access via for_page/get_page. All fmt/check/test/clippy -D pass."
     },
     {
       "id": "US-012",

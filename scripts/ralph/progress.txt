@@ -83,6 +83,15 @@ Started: 2026-06-01
   - edit_layer is already publicly accessible on PdfDocument since US-005, making GUI integration straightforward.
   - For a first annotation story, focusing on the creation flow (button → input → store) is sufficient; visual drawing + proper positioning can come in later stories (US-009 / US-012).
 ---
+## [2026-06-01] - US-011 COMPLETE
+- Added unit test `edit_layer_per_page_isolation` that explicitly verifies annotations added to page 0 do not affect page 1 (and vice versa), and can be removed independently.
+- This directly fulfills the acceptance criteria for per-page edit layer persistence.
+- The existing EditLayer (HashMap<usize, PageEdit>) + GUI usage already provided the runtime behavior; the test makes it verifiable.
+- Full verification passed cleanly.
+- Files changed: crates/pdf_core/src/edit.rs
+- Learnings:
+  - For data model stories like this, a focused unit test is often the cleanest way to "prove" the requirement when the GUI integration is already in place from earlier stories.
+---
 ## [2026-06-01] - US-010 COMPLETE
 - Added "Edit" button next to each annotation in the list below the image.
 - Clicking Edit opens a window pre-filled with current text.
