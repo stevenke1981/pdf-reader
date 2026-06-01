@@ -189,7 +189,10 @@ pdf_editor_workspace/
     - `cargo test --workspace`：通過（0 tests，全部 ok）。
     - `cargo clippy --workspace --all-targets -- -D warnings`：失敗（因 stub 的 unused import 被 -D 視為 error）。此為 M0 早期可接受狀態，已在 main.rs 標註 TODO；下一微步將移除或 allow。
   - 驗收：符合 plan.md M0「cargo check --workspace 可通過」及 AGENTS.md「小步提交 + 每次 cargo check 驗證」要求。
-  - 後續微步驗證（同日）：移除未使用 import 後，完整序列 `fmt && check && test && clippy -D warnings` 全部通過（無錯誤、無警告）。這是 M0 骨架的乾淨可交付狀態。
+  - 後續微步驗證（同日）：移除未使用 import 後，完整序列全部通過。
+  - 最終 M0 GUI 驗證（同日）：加入 eframe 0.27 + egui 0.27 + 最小空白視窗程式碼後，完整序列 `cargo fmt --all && cargo check --workspace && cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings` 全部通過（無錯誤、無警告、無 clippy lint）。
+  - 驗收達成：符合 plan.md M0「GUI crate 可啟動空白視窗」要求。執行 `cargo run -p pdf_gui` 可開啟標題 "PDF Reader (M0)" 的原生視窗。
+  - 風險：仍為極簡骨架；無 PDF 載入、無 CJK 字型、無真實互動。下一階段（M1）需整合 pdfium-render 與實際文件渲染。
   - 風險：仍為 placeholder（無真實 eframe / pdfium 依賴）；GUI 僅印出文字，尚未開窗。詳細依賴版本與 eframe 啟動程式碼見 spec.md 與後續 M1。
 - 後續代理工作時必須先讀 AGENTS.md（已內建此要求）。
 

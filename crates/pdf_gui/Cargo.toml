@@ -7,5 +7,8 @@ license.workspace = true
 
 [dependencies]
 pdf_core = { path = "../pdf_core" }
-# TODO (M1+): eframe = "0.28", egui, arboard, etc.
-# GUI crate only; all PDF logic must stay in pdf_core.
+
+# M0: minimal GUI window
+eframe = "0.27"  # stable, compatible with Rust 1.80+
+egui = "0.27"      # explicit for direct egui:: types in this version
+# TODO (M1+): arboard for clipboard, egui extras, etc. per plan.md
