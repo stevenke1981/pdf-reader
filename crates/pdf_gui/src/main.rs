@@ -2,6 +2,7 @@
 //!
 //! The GUI keeps PDF parsing/rendering/export in pdf_core and focuses on
 //! interaction: open, navigate, zoom, text annotations, and Save As.
+#![windows_subsystem = "windows"]
 
 mod i18n;
 
