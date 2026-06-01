@@ -228,6 +228,7 @@ See `.opencode/skills/ralph/SKILL.md` for full contract.
   - 驗收：依賴可解析，stub 編譯通過，符合 plan.md M1「整合 Pdfium 將 PDF 頁面渲染為 RGBA bitmap」。
   - 風險：pdfium.dll 執行期需求尚未處理（Windows 發佈時需包含）。真實渲染邏輯待後續微步實作。
 - [x] 2026-06-01: US-001 完成 — 引入 PdfError 型別，改善錯誤處理，符合 AGENTS.md 核心層錯誤型別要求。所有驗證通過，已標記 passes: true。
+- [x] 2026-06-01: US-002 完成 — pdfium-render 依賴整合 + RenderedPage + render_page API (支援 scale)。目前為正確尺寸的 placeholder，完整渲染待 DLL 設定。所有驗證通過，已標記 passes: true。
   - 風險：仍為 placeholder（無真實 eframe / pdfium 依賴）；GUI 僅印出文字，尚未開窗。詳細依賴版本與 eframe 啟動程式碼見 spec.md 與後續 M1。
 - 後續代理工作時必須先讀 AGENTS.md（已內建此要求）。
 

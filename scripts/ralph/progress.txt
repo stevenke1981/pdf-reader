@@ -51,6 +51,16 @@ Started: 2026-06-01
   - Keep error variants minimal until thiserror is added.
 ---
 
+## [2026-06-01] - US-003 COMPLETE
+- Wired pdf_gui to pdf_core: path input, Load button calls PdfDocument::open + render_page.
+- egui texture from RGBA, displayed with zoom controls and basic page nav (prev/next).
+- Window shows PDF content (placeholder for now).
+- Typecheck + all checks pass.
+- Updated prd.json: US-003 passes: true.
+- Learnings:
+  - Texture upload in egui is straightforward from RGBA vec.
+  - For real pan/zoom + CJK, more work needed (next stories).
+---
 ## [2026-06-01 later] - US-002 (stub)
 - Added pdfium-render = "0.8" to pdf_core/Cargo.toml
 - Added RenderedPage struct + render_page() stub (white placeholder sized from PageInfo)

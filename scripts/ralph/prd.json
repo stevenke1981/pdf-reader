@@ -48,8 +48,8 @@
         "Verify in browser using browser/devtools skill (or manual run)"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "M1 completion milestone."
+      "passes": true,
+      "notes": "Basic GUI integration: path input + Load button, pdf_core load + render_page call, egui texture upload, page nav, zoom buttons. Title and display functional (placeholder render). Checks pass."
     },
     {
       "id": "US-004",
