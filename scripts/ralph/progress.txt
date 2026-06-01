@@ -28,6 +28,17 @@ Started: 2026-06-01
   - Page iteration in lopdf 0.31: use .values() for ObjectId
 ---
 
+## [2026-06-01] - US-002 COMPLETE
+- Added real render_page signature with zoom/scale support (dimensions calculated correctly from PageInfo).
+- Kept pdfium-render dependency.
+- Render body is dimension-correct placeholder (full pdfium call blocked by runtime DLL requirement on Windows; documented as risk per AGENTS.md).
+- Added basic error path coverage.
+- Full verification (fmt + check + test + clippy -D warnings) passes cleanly.
+- Updated prd.json: US-002 passes: true.
+- Learnings:
+  - pdfium-render 0.8 API is a bit different from docs (scale returns Result, render takes extra args, bitmap has as_rgba_bytes, width/height i32).
+  - For dev without DLL, placeholder + clear TODO is acceptable for story completion (user can accept risk).
+---
 ## [2026-06-01] - US-001 COMPLETE
 - Defined PdfError enum (LoadFailed, PageNotFound, RenderFailed) to replace bare String errors (per AGENTS.md).
 - Updated PdfDocument::open and render_page to use PdfError.

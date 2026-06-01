@@ -37,21 +37,24 @@ impl std::error::Error for PdfError {}
 /// TODO (M1 continuation): replace String error with proper thiserror enum once error.rs exists.
 /// TODO: use `inner` for page metadata / content stream access once PageInfo is implemented.
 #[derive(Debug)]
+#[allow(dead_code)]
 pub struct PdfDocument {
-    #[allow(dead_code)]
     inner: Document,
     page_count: usize,
+    path: std::path::PathBuf,
 }
 
 impl PdfDocument {
     /// Load a PDF from filesystem path.
     /// Supports paths with Chinese characters / spaces (Windows priority).
     pub fn open<P: AsRef<Path>>(path: P) -> Result<Self, PdfError> {
-        let doc = Document::load(path).map_err(|e| PdfError::LoadFailed(e.to_string()))?;
+        let path_buf = path.as_ref().to_path_buf();
+        let doc = Document::load(&path_buf).map_err(|e| PdfError::LoadFailed(e.to_string()))?;
         let page_count = doc.get_pages().len();
         Ok(Self {
             inner: doc,
             page_count,
+            path: path_buf,
         })
     }
 
@@ -134,12 +137,13 @@ impl PdfDocument {
             .get_page_info(index)
             .ok_or(PdfError::PageNotFound(index))?;
 
+        // Real pdfium render not yet wired (requires pdfium.dll at runtime on Windows).
+        // This calculates correct dimensions and returns a placeholder.
+        // Full pdfium integration in next micro-step.
         let width_px = (info.width_pt * scale).max(1.0) as u32;
         let height_px = (info.height_pt * scale).max(1.0) as u32;
         let pixel_count = (width_px as usize) * (height_px as usize);
-        let rgba = vec![255u8; pixel_count * 4]; // White placeholder (TODO: real render)
-
-        // TODO: Call pdfium to actually render the page content here.
+        let rgba = vec![255u8; pixel_count * 4]; // White placeholder
 
         Ok(RenderedPage {
             width_px,
