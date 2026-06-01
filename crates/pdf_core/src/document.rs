@@ -23,6 +23,8 @@ pub enum PdfError {
     LoadFailed(String),
     PageNotFound(usize),
     RenderFailed(String),
+    PasswordRequired,
+    IncorrectPassword,
 }
 
 impl std::fmt::Display for PdfError {
@@ -31,6 +33,11 @@ impl std::fmt::Display for PdfError {
             PdfError::LoadFailed(msg) => write!(f, "Failed to load PDF: {}", msg),
             PdfError::PageNotFound(idx) => write!(f, "Page {} not found", idx),
             PdfError::RenderFailed(msg) => write!(f, "Render failed: {}", msg),
+            PdfError::PasswordRequired => write!(
+                f,
+                "This PDF is password-protected. Please enter the password."
+            ),
+            PdfError::IncorrectPassword => write!(f, "Incorrect password. Please try again."),
         }
     }
 }
@@ -50,14 +57,43 @@ pub struct PdfDocument {
     pub edit_layer: crate::edit::EditLayer,
     /// Very simple render cache for US-007 (current page + exact scale).
     last_render: RefCell<Option<(usize, f32, RenderedPage)>>,
+    /// Password for encrypted PDFs (stored for re-rendering with pdfium)
+    password: Option<String>,
 }
 
 impl PdfDocument {
     /// Load a PDF from filesystem path.
     /// Supports paths with Chinese characters / spaces (Windows priority).
+    /// Returns PasswordRequired if the PDF is encrypted.
     pub fn open<P: AsRef<Path>>(path: P) -> Result<Self, PdfError> {
+        Self::open_with_password(path, None)
+    }
+
+    /// Load a PDF with an optional password.
+    /// If the PDF is encrypted and no password is provided, returns PasswordRequired.
+    /// If the password is incorrect, returns IncorrectPassword.
+    pub fn open_with_password<P: AsRef<Path>>(
+        path: P,
+        password: Option<&str>,
+    ) -> Result<Self, PdfError> {
         let path_buf = path.as_ref().to_path_buf();
-        let doc = Document::load(&path_buf).map_err(|e| PdfError::LoadFailed(e.to_string()))?;
+        let mut doc = Document::load(&path_buf).map_err(|e| PdfError::LoadFailed(e.to_string()))?;
+
+        // Check if encrypted and decrypt if needed
+        if doc.is_encrypted() {
+            let pwd = password.unwrap_or("");
+            doc.decrypt(pwd).map_err(|e| {
+                let err_str = e.to_string();
+                if err_str.contains("incorrect") || err_str.contains("Incorrect") {
+                    PdfError::IncorrectPassword
+                } else if password.is_none() || pwd.is_empty() {
+                    PdfError::PasswordRequired
+                } else {
+                    PdfError::IncorrectPassword
+                }
+            })?;
+        }
+
         let page_count = doc.get_pages().len();
         Ok(Self {
             inner: doc,
@@ -65,6 +101,7 @@ impl PdfDocument {
             path: path_buf,
             edit_layer: crate::edit::EditLayer::new(),
             last_render: RefCell::new(None),
+            password: password.map(|s| s.to_string()),
         })
     }
 
@@ -175,9 +212,11 @@ impl PdfDocument {
             }
         };
 
-        let document = pdfium.load_pdf_from_file(&self.path, None).map_err(|e| {
-            PdfError::RenderFailed(format!("Failed to open PDF with Pdfium: {}", e))
-        })?;
+        let document = pdfium
+            .load_pdf_from_file(&self.path, self.password.as_deref())
+            .map_err(|e| {
+                PdfError::RenderFailed(format!("Failed to open PDF with Pdfium: {}", e))
+            })?;
 
         let page = document
             .pages()

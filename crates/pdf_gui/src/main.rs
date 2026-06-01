@@ -8,7 +8,9 @@ mod i18n;
 
 use eframe::egui;
 use i18n::{Locale, Translations};
-use pdf_core::{coords, EditObject, PageInfo, PdfColor, PdfDocument, PdfRect, TextAnnotation};
+use pdf_core::{
+    coords, EditObject, PageInfo, PdfColor, PdfDocument, PdfError, PdfRect, TextAnnotation,
+};
 use std::path::{Path, PathBuf};
 
 const MIN_ZOOM: f32 = 0.25;
@@ -54,6 +56,9 @@ struct PdfApp {
     pan_offset: egui::Vec2,
     show_print_preview: bool,
     print_page_range: String,
+    show_password_dialog: bool,
+    password_input: String,
+    password_error: bool,
 }
 
 impl Default for PdfApp {
@@ -80,6 +85,9 @@ impl Default for PdfApp {
             pan_offset: egui::Vec2::ZERO,
             show_print_preview: false,
             print_page_range: String::new(),
+            show_password_dialog: false,
+            password_input: String::new(),
+            password_error: false,
         }
     }
 }
@@ -96,6 +104,7 @@ impl eframe::App for PdfApp {
         self.show_edit_dialog(ctx);
         self.show_save_as_dialog(ctx);
         self.show_print_preview_dialog(ctx);
+        self.show_password_dialog(ctx);
     }
 }
 
@@ -721,6 +730,63 @@ impl PdfApp {
             });
     }
 
+    fn show_password_dialog(&mut self, ctx: &egui::Context) {
+        if !self.show_password_dialog {
+            return;
+        }
+
+        let mut submit = false;
+        let mut cancel = false;
+
+        egui::Window::new(self.t("Password Required"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .show(ctx, |ui| {
+                ui.label(self.t("This PDF is password-protected."));
+                ui.add_space(8.0);
+
+                if self.password_error {
+                    ui.colored_label(
+                        egui::Color32::from_rgb(210, 73, 73),
+                        self.t("Incorrect password. Please try again."),
+                    );
+                    ui.add_space(4.0);
+                }
+
+                ui.label(self.t("Password"));
+                let response = ui.add(
+                    egui::TextEdit::singleline(&mut self.password_input)
+                        .password(true)
+                        .desired_width(280.0),
+                );
+
+                if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    submit = true;
+                }
+
+                ui.add_space(12.0);
+
+                ui.horizontal(|ui| {
+                    if ui.button(self.t("Open")).clicked() {
+                        submit = true;
+                    }
+                    if ui.button(self.t("Cancel")).clicked() {
+                        cancel = true;
+                    }
+                });
+            });
+
+        if submit {
+            self.load_pdf_with_password(ctx);
+        }
+        if cancel {
+            self.show_password_dialog = false;
+            self.password_input.clear();
+            self.password_error = false;
+        }
+    }
+
     fn empty_state(&self, ui: &mut egui::Ui) {
         ui.vertical_centered_justified(|ui| {
             ui.add_space(170.0);
@@ -861,11 +927,50 @@ impl PdfApp {
                 self.pdf = Some(pdf);
                 self.current_page = 0;
                 self.zoom = 1.0;
+                self.pan_offset = egui::Vec2::ZERO;
                 self.status = self.t("PDF loaded.").to_string();
                 self.render_current_page(ctx);
             }
+            Err(PdfError::PasswordRequired) | Err(PdfError::IncorrectPassword) => {
+                self.pdf = None;
+                self.show_password_dialog = true;
+                self.password_input.clear();
+                self.password_error = matches!(
+                    PdfDocument::open(self.last_path.trim()),
+                    Err(PdfError::IncorrectPassword)
+                );
+            }
             Err(e) => {
                 self.pdf = None;
+                self.error = Some(format!("{} {e}", self.t("Load failed:")));
+            }
+        }
+    }
+
+    fn load_pdf_with_password(&mut self, ctx: &egui::Context) {
+        self.error = None;
+        self.texture = None;
+
+        let password = self.password_input.clone();
+        match PdfDocument::open_with_password(self.last_path.trim(), Some(&password)) {
+            Ok(pdf) => {
+                self.pdf = Some(pdf);
+                self.current_page = 0;
+                self.zoom = 1.0;
+                self.pan_offset = egui::Vec2::ZERO;
+                self.status = self.t("PDF loaded.").to_string();
+                self.show_password_dialog = false;
+                self.password_input.clear();
+                self.password_error = false;
+                self.render_current_page(ctx);
+            }
+            Err(PdfError::IncorrectPassword) => {
+                self.password_error = true;
+                self.password_input.clear();
+            }
+            Err(e) => {
+                self.show_password_dialog = false;
+                self.password_input.clear();
                 self.error = Some(format!("{} {e}", self.t("Load failed:")));
             }
         }

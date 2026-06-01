@@ -116,5 +116,14 @@ fn zh_tw_map() -> HashMap<&'static str, &'static str> {
     m.insert("Custom:", "自訂：");
     m.insert("Load failed:", "載入失敗：");
     m.insert("Save failed:", "儲存失敗：");
+
+    // Password dialog
+    m.insert("Password Required", "需要密碼");
+    m.insert("This PDF is password-protected.", "此 PDF 受密碼保護。");
+    m.insert("Password", "密碼");
+    m.insert(
+        "Incorrect password. Please try again.",
+        "密碼不正確，請重試。",
+    );
     m
 }
