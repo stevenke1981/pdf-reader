@@ -11,9 +11,20 @@ Started: 2026-06-01
 - Keep pdf_core free of GUI deps; pdf_gui only for egui/eframe.
 - PDF coordinates: origin bottom-left, Y up. Screen: top-left, Y down.
 
-## [2026-06-01  initial setup]
+## [2026-06-01 initial setup]
 - Created scripts/ralph/prd.json from plan.md + spec.md
 - Broke M1-M2 into small stories (US-001 to US-005)
 - Current state: M0 complete (workspace + eframe blank window + basic lopdf loading skeleton)
 - Next: Start with highest priority unfinished story (US-001)
 ---
+
+## [2026-06-01 14:xx] - US-001 (polish)
+- Improved get_page_info: corrected lopdf page ObjectId iteration (values() instead of keys)
+- Fixed compilation (ObjectId is (u32, u16) tuple)
+- Full verification (fmt + check + test + clippy -D warnings) passes cleanly
+- Files changed: crates/pdf_core/src/document.rs
+- Learnings for future iterations:
+  - Always verify lopdf API with `cargo check` immediately when touching Document::get_pages()
+  - Page iteration in lopdf 0.31: use .values() for ObjectId
+---
+

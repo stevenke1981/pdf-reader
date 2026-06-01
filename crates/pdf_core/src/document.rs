@@ -47,33 +47,33 @@ impl PdfDocument {
         }
 
         let pages = self.inner.get_pages();
-        // lopdf get_pages() returns BTreeMap<ObjectId, u32> (page num -> id? actually it's page index-ish in practice)
-        // Safer: iterate and pick by position.
-        let page_ids: Vec<_> = pages.values().cloned().collect();
-        let page_id = page_ids.get(index)?;
+        // In lopdf 0.31: values() are the ObjectId of the pages
+        let page_object_ids: Vec<_> = pages.values().cloned().collect();
+        if let Some(page_id) = page_object_ids.get(index) {
+            if let Ok(page_obj) = self.inner.get_object(*page_id) {
+                if let Ok(dict) = page_obj.as_dict() {
+                    // MediaBox: [left, bottom, right, top]
+                    if let Ok(mediabox) = dict.get(b"MediaBox") {
+                        if let Ok(arr) = mediabox.as_array() {
+                            if arr.len() >= 4 {
+                                let width = (arr[2].as_float().unwrap_or(0.0)
+                                    - arr[0].as_float().unwrap_or(0.0))
+                                .abs();
+                                let height = (arr[3].as_float().unwrap_or(0.0)
+                                    - arr[1].as_float().unwrap_or(0.0))
+                                .abs();
 
-        if let Ok(page_obj) = self.inner.get_object(*page_id) {
-            if let Ok(dict) = page_obj.as_dict() {
-                // MediaBox: [left, bottom, right, top]
-                if let Ok(mediabox) = dict.get(b"MediaBox") {
-                    if let Ok(arr) = mediabox.as_array() {
-                        if arr.len() >= 4 {
-                            let width = (arr[2].as_float().unwrap_or(0.0)
-                                - arr[0].as_float().unwrap_or(0.0))
-                            .abs();
-                            let height = (arr[3].as_float().unwrap_or(0.0)
-                                - arr[1].as_float().unwrap_or(0.0))
-                            .abs();
+                                let rotation =
+                                    dict.get(b"Rotate").and_then(|r| r.as_i64()).unwrap_or(0)
+                                        as i32;
 
-                            let rotation =
-                                dict.get(b"Rotate").and_then(|r| r.as_i64()).unwrap_or(0) as i32;
-
-                            return Some(PageInfo {
-                                page_index: index,
-                                width_pt: width,
-                                height_pt: height,
-                                rotation_deg: rotation,
-                            });
+                                return Some(PageInfo {
+                                    page_index: index,
+                                    width_pt: width,
+                                    height_pt: height,
+                                    rotation_deg: rotation,
+                                });
+                            }
                         }
                     }
                 }
