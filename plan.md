@@ -194,6 +194,17 @@ pdf_editor_workspace/
   - 驗收達成：符合 plan.md M0「GUI crate 可啟動空白視窗」要求。執行 `cargo run -p pdf_gui` 可開啟標題 "PDF Reader (M0)" 的原生視窗。
   - 額外 M0 項目：建立 README.md（說明目前狀態、快速開始指令、強制閱讀文件順序）。
   - 風險：仍為極簡骨架；無 PDF 載入、無 CJK 字型、無真實互動。下一階段（M1）需整合 pdfium-render 與實際文件渲染。
+
+## M1 進行中微步（Agent Documentation 延伸）
+
+- [x] 2026-06-01（M1 第一微步）：在 pdf_core 新增 lopdf 依賴 + 最小 PdfDocument::open + page_count + 單元測試。
+  - 驗證指令結果（完整序列）：
+    - `cargo fmt --all`：通過。
+    - `cargo check --workspace`：通過（僅暫時 dead_code / unused 警告，已加 #[allow] + TODO 標註）。
+    - `cargo test --workspace`：通過（document::tests::open_nonexistent_pdf_returns_error 成功）。
+    - `cargo clippy --workspace --all-targets -- -D warnings`：通過（無錯誤）。
+  - 驗收：符合 AGENTS.md「小步提交 + 每次變更 cargo check 驗證」 + plan.md M1「PDF 文件載入、頁數讀取」。
+  - 風險：目前只回傳 page_count，PageInfo 結構尚未實作（見 document.rs TODO）。內部 Document 未使用（預期，M1 後續會擴充）。
   - 風險：仍為 placeholder（無真實 eframe / pdfium 依賴）；GUI 僅印出文字，尚未開窗。詳細依賴版本與 eframe 啟動程式碼見 spec.md 與後續 M1。
 - 後續代理工作時必須先讀 AGENTS.md（已內建此要求）。
 

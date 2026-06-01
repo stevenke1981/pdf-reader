@@ -6,5 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-# TODO: add pdfium-render, lopdf, thiserror, image etc. per plan.md M1-M5
-# Keep this crate free of GUI dependencies.
+lopdf = "0.31"  # PDF structure parsing & modification (M1+)
+
+# TODO (M1+): pdfium-render for rendering, thiserror/anyhow for errors, image crate
+# Keep this crate free of GUI dependencies (eframe/arboard stay in pdf_gui).

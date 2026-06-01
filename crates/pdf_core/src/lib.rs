@@ -4,4 +4,6 @@
 //! All PDF structure work (lopdf, Pdfium) must live here. No GUI code.
 
 pub mod document;
-// TODO: render, edit, export, error (M1+)
+
+pub use document::{PageInfo, PdfDocument};
+// TODO (M1+): pub mod render; pub mod edit; pub mod export; pub mod error;
