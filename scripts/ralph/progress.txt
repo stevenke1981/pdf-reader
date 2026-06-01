@@ -28,6 +28,18 @@ Started: 2026-06-01
   - Page iteration in lopdf 0.31: use .values() for ObjectId
 ---
 
+## [2026-06-01] - US-001 COMPLETE
+- Defined PdfError enum (LoadFailed, PageNotFound, RenderFailed) to replace bare String errors (per AGENTS.md).
+- Updated PdfDocument::open and render_page to use PdfError.
+- Re-exported PdfError.
+- Full verification (fmt + check + test + clippy -D) passes cleanly.
+- Files: crates/pdf_core/src/document.rs, crates/pdf_core/src/lib.rs
+- US-001 acceptance criteria now met. Marked passes: true in prd.json.
+- Learnings for future:
+  - Define domain errors early in core crates.
+  - Keep error variants minimal until thiserror is added.
+---
+
 ## [2026-06-01 later] - US-002 (stub)
 - Added pdfium-render = "0.8" to pdf_core/Cargo.toml
 - Added RenderedPage struct + render_page() stub (white placeholder sized from PageInfo)

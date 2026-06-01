@@ -12,6 +12,27 @@
 use lopdf::Document;
 use std::path::Path;
 
+/// Error type for pdf_core document operations (M1).
+/// TODO: Move to dedicated error.rs in later milestone.
+#[derive(Debug)]
+pub enum PdfError {
+    LoadFailed(String),
+    PageNotFound(usize),
+    RenderFailed(String),
+}
+
+impl std::fmt::Display for PdfError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PdfError::LoadFailed(msg) => write!(f, "Failed to load PDF: {}", msg),
+            PdfError::PageNotFound(idx) => write!(f, "Page {} not found", idx),
+            PdfError::RenderFailed(msg) => write!(f, "Render failed: {}", msg),
+        }
+    }
+}
+
+impl std::error::Error for PdfError {}
+
 /// Minimal loaded PDF document (M1 skeleton).
 /// TODO (M1 continuation): replace String error with proper thiserror enum once error.rs exists.
 /// TODO: use `inner` for page metadata / content stream access once PageInfo is implemented.
@@ -25,8 +46,8 @@ pub struct PdfDocument {
 impl PdfDocument {
     /// Load a PDF from filesystem path.
     /// Supports paths with Chinese characters / spaces (Windows priority).
-    pub fn open<P: AsRef<Path>>(path: P) -> Result<Self, String> {
-        let doc = Document::load(path).map_err(|e| format!("lopdf load failed: {e}"))?;
+    pub fn open<P: AsRef<Path>>(path: P) -> Result<Self, PdfError> {
+        let doc = Document::load(path).map_err(|e| PdfError::LoadFailed(e.to_string()))?;
         let page_count = doc.get_pages().len();
         Ok(Self {
             inner: doc,
@@ -108,10 +129,10 @@ impl PdfDocument {
     /// Render a page to RGBA bitmap at given scale.
     /// TODO (M1 continuation): Implement with pdfium-render + proper DPI/zoom handling.
     /// For now returns a placeholder white image sized from PageInfo.
-    pub fn render_page(&self, index: usize, scale: f32) -> Result<RenderedPage, String> {
+    pub fn render_page(&self, index: usize, scale: f32) -> Result<RenderedPage, PdfError> {
         let info = self
             .get_page_info(index)
-            .ok_or_else(|| "Invalid page index".to_string())?;
+            .ok_or(PdfError::PageNotFound(index))?;
 
         let width_px = (info.width_pt * scale).max(1.0) as u32;
         let height_px = (info.height_pt * scale).max(1.0) as u32;

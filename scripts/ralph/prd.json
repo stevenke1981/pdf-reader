@@ -16,8 +16,8 @@
         "cargo clippy --workspace --all-targets -- -D warnings passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Current skeleton has basic open + page_count + get_page_info. Needs polishing of page iteration and error handling."
+      "passes": true,
+      "notes": "Completed: lopdf loading, page_count, get_page_info (MediaBox/rotation), basic unit test, proper PdfError type (no bare String). Page iteration fixed. All checks pass."
     },
     {
       "id": "US-002",
