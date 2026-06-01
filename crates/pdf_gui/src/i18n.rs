@@ -108,6 +108,12 @@ fn zh_tw_map() -> HashMap<&'static str, &'static str> {
     m.insert("Open a PDF before saving.", "請先開啟 PDF 再儲存。");
     m.insert("Printing...", "正在列印...");
     m.insert("Print failed:", "列印失敗：");
+    m.insert("Print Preview", "列印預覽");
+    m.insert("Total pages", "總頁數");
+    m.insert("Page range", "頁面範圍");
+    m.insert("All pages", "所有頁面");
+    m.insert("Current page", "目前頁面");
+    m.insert("Custom:", "自訂：");
     m.insert("Load failed:", "載入失敗：");
     m.insert("Save failed:", "儲存失敗：");
     m

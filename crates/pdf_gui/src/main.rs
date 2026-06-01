@@ -51,6 +51,9 @@ struct PdfApp {
     selected_id: Option<u64>,
     show_save_as: bool,
     save_as_path: String,
+    pan_offset: egui::Vec2,
+    show_print_preview: bool,
+    print_page_range: String,
 }
 
 impl Default for PdfApp {
@@ -74,12 +77,16 @@ impl Default for PdfApp {
             selected_id: None,
             show_save_as: false,
             save_as_path: String::new(),
+            pan_offset: egui::Vec2::ZERO,
+            show_print_preview: false,
+            print_page_range: String::new(),
         }
     }
 }
 
 impl eframe::App for PdfApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.handle_dropped_files(ctx);
         self.handle_shortcuts(ctx);
         self.show_top_bar(ctx);
         self.show_tool_panel(ctx);
@@ -88,6 +95,7 @@ impl eframe::App for PdfApp {
         self.show_text_dialog(ctx);
         self.show_edit_dialog(ctx);
         self.show_save_as_dialog(ctx);
+        self.show_print_preview_dialog(ctx);
     }
 }
 
@@ -247,65 +255,85 @@ impl PdfApp {
                     return;
                 }
 
-                egui::ScrollArea::both()
-                    .auto_shrink([false, false])
+                let available = ui.available_size();
+                let (response, painter) =
+                    ui.allocate_painter(available, egui::Sense::click_and_drag());
+                let canvas_rect = response.rect;
+
+                // Mouse wheel zoom
+                let scroll_delta = ctx.input(|i| i.raw_scroll_delta.y);
+                if scroll_delta.abs() > 0.0 {
+                    let factor = if scroll_delta > 0.0 { 1.1 } else { 0.9 };
+                    self.set_zoom(ctx, self.zoom * factor);
+                }
+
+                // Pan with left drag (when not adding text and no annotation selected)
+                if !self.adding_text && self.selected_id.is_none() && response.dragged() {
+                    self.pan_offset += response.drag_delta();
+                }
+
+                // Draw page with pan offset
+                let texture = self.texture.as_ref().expect("checked above");
+                let size = texture.size_vec2();
+                let image_center = canvas_rect.center() + self.pan_offset;
+                let image_rect = egui::Rect::from_center_size(image_center, size);
+
+                // Draw white background with shadow
+                egui::Frame::none()
+                    .fill(egui::Color32::WHITE)
+                    .stroke(egui::Stroke::new(
+                        1.0,
+                        egui::Color32::from_rgb(185, 192, 203),
+                    ))
+                    .shadow(egui::epaint::Shadow {
+                        offset: egui::vec2(0.0, 8.0),
+                        blur: 18.0,
+                        spread: 0.0,
+                        color: egui::Color32::from_rgba_unmultiplied(25, 31, 38, 55),
+                    })
                     .show(ui, |ui| {
-                        ui.add_space(24.0);
-                        ui.horizontal_centered(|ui| {
-                            let texture = self.texture.as_ref().expect("checked above");
-                            let size = texture.size_vec2();
-                            let image = egui::Image::new((texture.id(), size))
-                                .sense(egui::Sense::click_and_drag());
-
-                            egui::Frame::none()
-                                .fill(egui::Color32::WHITE)
-                                .stroke(egui::Stroke::new(
-                                    1.0,
-                                    egui::Color32::from_rgb(185, 192, 203),
-                                ))
-                                .shadow(egui::epaint::Shadow {
-                                    offset: egui::vec2(0.0, 8.0),
-                                    blur: 18.0,
-                                    spread: 0.0,
-                                    color: egui::Color32::from_rgba_unmultiplied(25, 31, 38, 55),
-                                })
-                                .show(ui, |ui| {
-                                    let response = ui.add(image);
-                                    let image_rect = response.rect;
-                                    self.draw_annotations(ui, image_rect);
-
-                                    if self.adding_text && response.clicked() {
-                                        if let Some(pos) = response.interact_pointer_pos() {
-                                            self.pending_pos = Some(pos - image_rect.min);
-                                        }
-                                    } else if !self.adding_text {
-                                        if response.clicked() {
-                                            if let Some(pos) = response.interact_pointer_pos() {
-                                                let local = pos - image_rect.min;
-                                                self.select_annotation_at(local, image_rect);
-                                            }
-                                        }
-
-                                        if response.dragged() {
-                                            if let Some(sel_id) = self.selected_id {
-                                                let delta = response.drag_delta();
-                                                let dx_pdf = delta.x / self.zoom;
-                                                let dy_pdf = -delta.y / self.zoom;
-                                                if let Some(pdf) = &mut self.pdf {
-                                                    pdf.edit_layer.move_object(
-                                                        self.current_page,
-                                                        sel_id,
-                                                        dx_pdf,
-                                                        dy_pdf,
-                                                    );
-                                                }
-                                            }
-                                        }
-                                    }
-                                });
+                        ui.allocate_ui(size, |ui| {
+                            ui.image((texture.id(), size));
                         });
-                        ui.add_space(24.0);
                     });
+
+                // Paint the image manually at the correct position
+                painter.image(
+                    texture.id(),
+                    image_rect,
+                    egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                    egui::Color32::WHITE,
+                );
+
+                // Draw annotations
+                self.draw_annotations_on_painter(&painter, image_rect);
+
+                // Handle clicks for annotations
+                if response.clicked() {
+                    if let Some(pos) = response.interact_pointer_pos() {
+                        if image_rect.contains(pos) {
+                            let local = pos - image_rect.min;
+                            if self.adding_text {
+                                self.pending_pos = Some(local);
+                            } else {
+                                self.select_annotation_at(local, image_rect);
+                            }
+                        }
+                    }
+                }
+
+                // Handle drag for moving annotations
+                if response.dragged() && !self.adding_text {
+                    if let Some(sel_id) = self.selected_id {
+                        let delta = response.drag_delta();
+                        let dx_pdf = delta.x / self.zoom;
+                        let dy_pdf = -delta.y / self.zoom;
+                        if let Some(pdf) = &mut self.pdf {
+                            pdf.edit_layer
+                                .move_object(self.current_page, sel_id, dx_pdf, dy_pdf);
+                        }
+                    }
+                }
             });
     }
 
@@ -451,7 +479,7 @@ impl PdfApp {
         )
     }
 
-    fn draw_annotations(&self, ui: &egui::Ui, image_rect: egui::Rect) {
+    fn draw_annotations_on_painter(&self, painter: &egui::Painter, image_rect: egui::Rect) {
         let Some(pdf) = &self.pdf else {
             return;
         };
@@ -462,7 +490,6 @@ impl PdfApp {
             return;
         };
 
-        let painter = ui.painter();
         for obj in &page_edit.objects {
             if let EditObject::Text(ann) = obj {
                 let (screen_x, screen_y) = coords::pdf_point_to_screen(
@@ -628,6 +655,72 @@ impl PdfApp {
             });
     }
 
+    fn show_print_preview_dialog(&mut self, ctx: &egui::Context) {
+        if !self.show_print_preview {
+            return;
+        }
+
+        egui::Window::new(self.t("Print Preview"))
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                let page_count = self.pdf.as_ref().map_or(0, PdfDocument::page_count);
+                ui.label(format!("{}: {}", self.t("Total pages"), page_count));
+                ui.add_space(8.0);
+
+                let all_pages_label = self.t("All pages").to_string();
+                let current_page_label = self.t("Current page").to_string();
+                let custom_label = self.t("Custom:").to_string();
+                let current_page_num = self.current_page + 1;
+
+                ui.label(self.t("Page range"));
+                ui.horizontal(|ui| {
+                    ui.radio_value(
+                        &mut self.print_page_range,
+                        format!("1-{}", page_count),
+                        all_pages_label,
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.radio_value(
+                        &mut self.print_page_range,
+                        format!("{}", current_page_num),
+                        current_page_label,
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label(custom_label);
+                    ui.text_edit_singleline(&mut self.print_page_range);
+                });
+
+                ui.add_space(12.0);
+
+                // Preview thumbnail
+                if let Some(texture) = &self.texture {
+                    let size = texture.size_vec2();
+                    let preview_size = egui::vec2(size.x * 0.3, size.y * 0.3);
+                    ui.horizontal(|ui| {
+                        ui.image((texture.id(), preview_size));
+                        ui.vertical(|ui| {
+                            ui.label(format!("{}: {}", self.t("Current page"), current_page_num));
+                            ui.label(format!("{}: {:.0}%", self.t("Zoom"), self.zoom * 100.0));
+                        });
+                    });
+                }
+
+                ui.add_space(12.0);
+
+                ui.horizontal(|ui| {
+                    if ui.button(self.t("Print")).clicked() {
+                        self.execute_print();
+                    }
+                    if ui.button(self.t("Cancel")).clicked() {
+                        self.show_print_preview = false;
+                    }
+                });
+            });
+    }
+
     fn empty_state(&self, ui: &mut egui::Ui) {
         ui.vertical_centered_justified(|ui| {
             ui.add_space(170.0);
@@ -725,6 +818,22 @@ impl PdfApp {
         }
         if (zoom_factor - 1.0).abs() > f32::EPSILON {
             self.set_zoom(ctx, self.zoom * zoom_factor);
+        }
+    }
+
+    fn handle_dropped_files(&mut self, ctx: &egui::Context) {
+        let dropped = ctx.input(|i| i.raw.dropped_files.clone());
+        for file in dropped {
+            if let Some(path) = &file.path {
+                if path
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+                {
+                    self.last_path = path.display().to_string();
+                    self.load_pdf(ctx);
+                    return;
+                }
+            }
         }
     }
 
@@ -856,16 +965,25 @@ impl PdfApp {
     }
 
     fn print_document(&mut self) {
-        let Some(pdf) = &self.pdf else {
+        if self.pdf.is_none() {
             self.error = Some(self.t("Open a PDF before saving.").to_string());
             return;
-        };
+        }
         if self.last_path.trim().is_empty() {
             self.error = Some(self.t("Choose a PDF file first.").to_string());
             return;
         }
 
-        // Save current annotations to temp file first, then print that
+        let page_count = self.pdf.as_ref().map_or(0, PdfDocument::page_count);
+        self.print_page_range = format!("1-{}", page_count.max(1));
+        self.show_print_preview = true;
+    }
+
+    fn execute_print(&mut self) {
+        let Some(pdf) = &self.pdf else {
+            return;
+        };
+
         let temp_dir = std::env::temp_dir();
         let print_path = temp_dir.join("pdf_reader_print_output.pdf");
 
@@ -874,6 +992,7 @@ impl PdfApp {
                 Ok(()) => {
                     self.error = None;
                     self.status = self.t("Printing...").to_string();
+                    self.show_print_preview = false;
                 }
                 Err(e) => {
                     self.error = Some(format!("{} {e}", self.t("Print failed:")));
