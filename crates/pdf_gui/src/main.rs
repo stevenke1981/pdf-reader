@@ -3,7 +3,10 @@
 //! The GUI keeps PDF parsing/rendering/export in pdf_core and focuses on
 //! interaction: open, navigate, zoom, text annotations, and Save As.
 
+mod i18n;
+
 use eframe::egui;
+use i18n::{Locale, Translations};
 use pdf_core::{coords, EditObject, PageInfo, PdfColor, PdfDocument, PdfRect, TextAnnotation};
 use std::path::{Path, PathBuf};
 
@@ -31,6 +34,7 @@ fn main() -> eframe::Result<()> {
 }
 
 struct PdfApp {
+    translations: Translations,
     pdf: Option<PdfDocument>,
     current_page: usize,
     zoom: f32,
@@ -51,12 +55,15 @@ struct PdfApp {
 impl Default for PdfApp {
     fn default() -> Self {
         Self {
+            translations: Translations::new(Locale::ZhTw),
             pdf: None,
             current_page: 0,
             zoom: 1.0,
             texture: None,
             last_path: String::new(),
-            status: "Open a PDF to begin.".to_string(),
+            status: Translations::new(Locale::ZhTw)
+                .tr("Open a PDF to begin.")
+                .to_string(),
             error: None,
             adding_text: false,
             pending_text: String::new(),
@@ -84,23 +91,29 @@ impl eframe::App for PdfApp {
 }
 
 impl PdfApp {
+    fn t(&self, key: &'static str) -> &str {
+        self.translations.tr(key)
+    }
+
     fn show_top_bar(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::top("top_bar")
             .frame(egui::Frame::none().fill(egui::Color32::from_rgb(31, 36, 44)))
             .show(ctx, |ui| {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    ui.heading(egui::RichText::new("PDF Reader").color(egui::Color32::WHITE));
+                    ui.heading(
+                        egui::RichText::new(self.t("PDF Reader")).color(egui::Color32::WHITE),
+                    );
                     ui.separator();
                     ui.label(
-                        egui::RichText::new("Windows PDF viewer/editor")
+                        egui::RichText::new(self.t("Windows PDF viewer/editor"))
                             .color(egui::Color32::from_rgb(190, 198, 210)),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("Save As").clicked() {
+                        if ui.button(self.t("Save As")).clicked() {
                             self.prepare_save_as();
                         }
-                        if ui.button("Open").clicked() {
+                        if ui.button(self.t("Open")).clicked() {
                             self.open_dialog(ctx);
                         }
                     });
@@ -115,10 +128,10 @@ impl PdfApp {
             .exact_width(260.0)
             .frame(panel_frame())
             .show(ctx, |ui| {
-                ui.heading("Tools");
+                ui.heading(self.t("Tools"));
                 ui.add_space(8.0);
 
-                ui.label("PDF path");
+                ui.label(self.t("PDF path"));
                 ui.add(
                     egui::TextEdit::singleline(&mut self.last_path)
                         .hint_text("D:\\docs\\sample.pdf")
@@ -126,13 +139,13 @@ impl PdfApp {
                 );
 
                 ui.horizontal(|ui| {
-                    if ui.button("Browse").clicked() {
+                    if ui.button(self.t("Browse")).clicked() {
                         self.open_dialog(ctx);
                     }
-                    if ui.button("Load").clicked() {
+                    if ui.button(self.t("Load")).clicked() {
                         self.load_pdf(ctx);
                     }
-                    if ui.button("Reload").clicked() {
+                    if ui.button(self.t("Reload")).clicked() {
                         self.render_current_page(ctx);
                     }
                 });
@@ -146,11 +159,14 @@ impl PdfApp {
                 ui.separator();
 
                 if let Some(pdf) = &self.pdf {
-                    ui.label(format!("Pages: {}", pdf.page_count()));
+                    ui.label(format!("{} {}", self.t("Pages:"), pdf.page_count()));
                     if let Some(info) = pdf.get_page_info(self.current_page) {
                         ui.label(format!(
-                            "Page size: {:.0} x {:.0} pt",
-                            info.width_pt, info.height_pt
+                            "{} {:.0} x {:.0} {}",
+                            self.t("Page size:"),
+                            info.width_pt,
+                            info.height_pt,
+                            self.t("pt")
                         ));
                     }
                 }
@@ -170,24 +186,26 @@ impl PdfApp {
             .exact_width(280.0)
             .frame(panel_frame())
             .show(ctx, |ui| {
-                ui.heading("Annotations");
+                ui.heading(self.t("Annotations"));
                 ui.add_space(8.0);
 
                 let Some(pdf) = &self.pdf else {
-                    ui.label("No PDF loaded.");
+                    ui.label(self.t("No PDF loaded."));
                     return;
                 };
 
                 let Some(page_edit) = pdf.edit_layer.get_page(self.current_page) else {
-                    ui.label("No annotations on this page.");
+                    ui.label(self.t("No annotations on this page."));
                     return;
                 };
 
                 if page_edit.objects.is_empty() {
-                    ui.label("No annotations on this page.");
+                    ui.label(self.t("No annotations on this page."));
                     return;
                 }
 
+                let edit_label = self.t("Edit").to_string();
+                let delete_label = self.t("Delete").to_string();
                 let mut delete_id = None;
                 for obj in &page_edit.objects {
                     if let EditObject::Text(ann) = obj {
@@ -195,11 +213,11 @@ impl PdfApp {
                             ui.label(egui::RichText::new(&ann.text).strong());
                             ui.label(format!("x {:.0}, y {:.0}", ann.rect.x, ann.rect.y));
                             ui.horizontal(|ui| {
-                                if ui.small_button("Edit").clicked() {
+                                if ui.small_button(&edit_label).clicked() {
                                     self.editing_id = Some(ann.id);
                                     self.editing_text = ann.text.clone();
                                 }
-                                if ui.small_button("Delete").clicked() {
+                                if ui.small_button(&delete_label).clicked() {
                                     delete_id = Some(ann.id);
                                 }
                             });
@@ -288,10 +306,10 @@ impl PdfApp {
     }
 
     fn page_controls(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.label("Page");
+        ui.label(self.t("Page"));
         ui.horizontal(|ui| {
             if ui
-                .add_enabled(self.current_page > 0, egui::Button::new("Prev"))
+                .add_enabled(self.current_page > 0, egui::Button::new(self.t("Prev")))
                 .clicked()
             {
                 self.current_page -= 1;
@@ -310,7 +328,7 @@ impl PdfApp {
                 .as_ref()
                 .is_some_and(|pdf| self.current_page + 1 < pdf.page_count());
             if ui
-                .add_enabled(can_next, egui::Button::new("Next"))
+                .add_enabled(can_next, egui::Button::new(self.t("Next")))
                 .clicked()
             {
                 self.current_page += 1;
@@ -320,7 +338,7 @@ impl PdfApp {
     }
 
     fn zoom_controls(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.label("Zoom");
+        ui.label(self.t("Zoom"));
         ui.horizontal(|ui| {
             if ui.button("-").clicked() {
                 self.set_zoom(ctx, self.zoom * 0.8);
@@ -329,7 +347,7 @@ impl PdfApp {
             if ui.button("+").clicked() {
                 self.set_zoom(ctx, self.zoom * 1.25);
             }
-            if ui.button("100%").clicked() {
+            if ui.button(self.t("100%")).clicked() {
                 self.set_zoom(ctx, 1.0);
             }
         });
@@ -343,9 +361,9 @@ impl PdfApp {
     }
 
     fn edit_controls(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.label("Edit");
+        ui.label(self.t("Edit"));
         if ui
-            .selectable_label(self.adding_text, "Text annotation")
+            .selectable_label(self.adding_text, self.t("Text annotation"))
             .clicked()
         {
             self.adding_text = !self.adding_text;
@@ -353,29 +371,29 @@ impl PdfApp {
             self.pending_pos = None;
         }
         ui.horizontal(|ui| {
-            if ui.button("Undo").clicked() {
+            if ui.button(self.t("Undo")).clicked() {
                 if let Some(pdf) = &mut self.pdf {
                     pdf.undo();
                 }
             }
-            if ui.button("Redo").clicked() {
+            if ui.button(self.t("Redo")).clicked() {
                 if let Some(pdf) = &mut self.pdf {
                     pdf.redo();
                 }
             }
         });
-        if ui.button("Save As...").clicked() {
+        if ui.button(self.t("Save As...")).clicked() {
             self.prepare_save_as();
         }
 
         if self.adding_text {
             ui.colored_label(
                 egui::Color32::from_rgb(54, 91, 145),
-                "Click the page, then enter text.",
+                self.t("Click the page, then enter text."),
             );
         }
 
-        if ui.button("Refresh page").clicked() {
+        if ui.button(self.t("Refresh page")).clicked() {
             self.render_current_page(ctx);
         }
     }
@@ -499,11 +517,11 @@ impl PdfApp {
             return;
         }
 
-        egui::Window::new("Text annotation")
+        egui::Window::new(self.t("Text annotation"))
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
-                ui.label("Text");
+                ui.label(self.t("Text"));
                 ui.add(
                     egui::TextEdit::multiline(&mut self.pending_text)
                         .desired_rows(3)
@@ -513,16 +531,19 @@ impl PdfApp {
                 if self.pending_pos.is_none() {
                     ui.colored_label(
                         egui::Color32::GRAY,
-                        "Click the PDF page to choose a position.",
+                        self.t("Click the PDF page to choose a position."),
                     );
                 }
 
                 ui.horizontal(|ui| {
                     let can_add = self.pdf.is_some() && !self.pending_text.trim().is_empty();
-                    if ui.add_enabled(can_add, egui::Button::new("Add")).clicked() {
+                    if ui
+                        .add_enabled(can_add, egui::Button::new(self.t("Add")))
+                        .clicked()
+                    {
                         self.add_pending_text();
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.button(self.t("Cancel")).clicked() {
                         self.adding_text = false;
                         self.pending_text.clear();
                         self.pending_pos = None;
@@ -536,7 +557,7 @@ impl PdfApp {
             return;
         };
 
-        egui::Window::new("Edit annotation")
+        egui::Window::new(self.t("Edit annotation"))
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
@@ -546,7 +567,7 @@ impl PdfApp {
                         .desired_width(320.0),
                 );
                 ui.horizontal(|ui| {
-                    if ui.button("Save").clicked() {
+                    if ui.button(self.t("Save")).clicked() {
                         if let Some(pdf) = &mut self.pdf {
                             pdf.edit_layer.update_text(
                                 self.current_page,
@@ -557,7 +578,7 @@ impl PdfApp {
                         self.editing_id = None;
                         self.editing_text.clear();
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.button(self.t("Cancel")).clicked() {
                         self.editing_id = None;
                         self.editing_text.clear();
                     }
@@ -570,14 +591,14 @@ impl PdfApp {
             return;
         }
 
-        egui::Window::new("Save As")
+        egui::Window::new(self.t("Save As"))
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
-                ui.label("Output PDF");
+                ui.label(self.t("Output PDF"));
                 ui.horizontal(|ui| {
                     ui.add(egui::TextEdit::singleline(&mut self.save_as_path).desired_width(360.0));
-                    if ui.button("Browse").clicked() {
+                    if ui.button(self.t("Browse")).clicked() {
                         if let Some(path) = rfd::FileDialog::new()
                             .add_filter("PDF", &["pdf"])
                             .set_file_name("annotated.pdf")
@@ -591,12 +612,12 @@ impl PdfApp {
                 ui.horizontal(|ui| {
                     let can_save = self.pdf.is_some() && !self.save_as_path.trim().is_empty();
                     if ui
-                        .add_enabled(can_save, egui::Button::new("Save"))
+                        .add_enabled(can_save, egui::Button::new(self.t("Save")))
                         .clicked()
                     {
                         self.save_as();
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.button(self.t("Cancel")).clicked() {
                         self.show_save_as = false;
                     }
                 });
@@ -606,8 +627,8 @@ impl PdfApp {
     fn empty_state(&self, ui: &mut egui::Ui) {
         ui.vertical_centered_justified(|ui| {
             ui.add_space(170.0);
-            ui.heading("Open a PDF");
-            ui.label("Use Browse or paste a file path on the left.");
+            ui.heading(self.t("Open a PDF"));
+            ui.label(self.t("Use Browse or paste a file path on the left."));
             ui.label("中文、日文、韓文顯示由 Pdfium 與 Windows 字型 fallback 處理。");
         });
     }
@@ -711,7 +732,7 @@ impl PdfApp {
         self.texture = None;
 
         if self.last_path.trim().is_empty() {
-            self.error = Some("Choose a PDF file first.".to_string());
+            self.error = Some(self.t("Choose a PDF file first.").to_string());
             return;
         }
 
@@ -720,12 +741,12 @@ impl PdfApp {
                 self.pdf = Some(pdf);
                 self.current_page = 0;
                 self.zoom = 1.0;
-                self.status = "PDF loaded.".to_string();
+                self.status = self.t("PDF loaded.").to_string();
                 self.render_current_page(ctx);
             }
             Err(e) => {
                 self.pdf = None;
-                self.error = Some(format!("Load failed: {e}"));
+                self.error = Some(format!("{} {e}", self.t("Load failed:")));
             }
         }
     }
@@ -744,7 +765,7 @@ impl PdfApp {
                 self.texture =
                     Some(ctx.load_texture("pdf-page", image, egui::TextureOptions::LINEAR));
                 self.error = None;
-                self.status = format!("Rendered page {}.", self.current_page + 1);
+                self.status = format!("{} {}.", self.t("Rendered page"), self.current_page + 1);
             }
             Err(e) => {
                 self.texture = None;
@@ -793,12 +814,12 @@ impl PdfApp {
         self.adding_text = false;
         self.pending_text.clear();
         self.pending_pos = None;
-        self.status = "Annotation added.".to_string();
+        self.status = self.t("Annotation added.").to_string();
     }
 
     fn prepare_save_as(&mut self) {
         if self.pdf.is_none() {
-            self.error = Some("Open a PDF before saving.".to_string());
+            self.error = Some(self.t("Open a PDF before saving.").to_string());
             return;
         }
 
@@ -815,10 +836,10 @@ impl PdfApp {
             Ok(()) => {
                 self.show_save_as = false;
                 self.error = None;
-                self.status = format!("Saved to {}", self.save_as_path);
+                self.status = format!("{} {}", self.t("Saved to"), self.save_as_path);
             }
             Err(e) => {
-                self.error = Some(format!("Save failed: {e}"));
+                self.error = Some(format!("{} {e}", self.t("Save failed:")));
             }
         }
     }
