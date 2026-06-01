@@ -72,3 +72,21 @@ Started: 2026-06-01
   - Runtime pdfium.dll requirement noted for later Windows packaging
 ---
 
+## [2026-06-01] - US-004 COMPLETE
+- Implemented full basic navigation per acceptance criteria:
+  - Keyboard: ←/→ or PageUp/Down for prev/next page
+  - Zoom: + / - / = keys, F for fit, mouse wheel for incremental zoom
+  - Toolbar buttons (Prev/Next/Zoom-/+/Fit) already wired from US-003, now with shortcuts + wheel
+- Used correct egui 0.27+ pattern: `ctx.input(|i| { ... })` closure for InputState (fixed E0061/E0282/raw_scroll_delta)
+- Rendering remains efficient: only calls render_current_page on actual nav/zoom changes (no per-frame work)
+- Updated module docs
+- Full verification passed: cargo fmt --all, cargo check --workspace, cargo test --workspace, cargo clippy --workspace --all-targets -- -D warnings
+- Files changed: crates/pdf_gui/src/main.rs
+- Learnings:
+  - egui 0.27 input API requires the reader closure; direct `ctx.input()` does not work and causes confusing type errors.
+  - Collecting intent (page_delta, zoom_delta, do_fit) inside closure then applying mutations outside is the clean, borrow-safe pattern.
+  - Mouse wheel via raw_scroll_delta works well for zoom.
+  - Placeholder render makes "smooth" feel instant; real pdfium will need texture caching / dirty flag in later stories.
+---
+
+

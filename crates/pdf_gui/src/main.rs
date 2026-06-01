@@ -1,6 +1,6 @@
-//! pdf_gui — basic PDF page display (US-003).
+//! pdf_gui — basic PDF page display + navigation (US-003 / US-004).
 //!
-//! Loads PDF via pdf_core, renders first page (placeholder for now), displays with basic zoom.
+//! Loads PDF via pdf_core, renders pages with placeholder, basic zoom/pan-ready display + keyboard/mouse navigation.
 //! All PDF logic in pdf_core.
 
 use eframe::egui;
@@ -34,7 +34,62 @@ struct PdfApp {
 
 impl eframe::App for PdfApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Keyboard + mouse wheel navigation (US-004)
+        // Use egui 0.27+ input reader closure to avoid E0061/E0282
+        let mut page_delta: isize = 0;
+        let mut zoom_delta: f32 = 0.0;
+        let mut do_fit = false;
+
+        ctx.input(|i| {
+            if i.key_pressed(egui::Key::ArrowLeft) || i.key_pressed(egui::Key::PageUp) {
+                page_delta = -1;
+            }
+            if i.key_pressed(egui::Key::ArrowRight) || i.key_pressed(egui::Key::PageDown) {
+                page_delta = 1;
+            }
+            if i.key_pressed(egui::Key::Plus) || i.key_pressed(egui::Key::Equals) {
+                zoom_delta = 1.25;
+            }
+            if i.key_pressed(egui::Key::Minus) {
+                zoom_delta = 0.8;
+            }
+            if i.key_pressed(egui::Key::F) {
+                do_fit = true;
+            }
+            if i.raw_scroll_delta.y != 0.0 {
+                zoom_delta = if i.raw_scroll_delta.y > 0.0 { 1.1 } else { 0.9 };
+            }
+        });
+
+        // Apply navigation/zoom outside the input closure (safe mutation)
+        if page_delta < 0 && self.current_page > 0 {
+            self.current_page -= 1;
+            self.render_current_page(ctx);
+        } else if page_delta > 0 {
+            if let Some(pdf) = &self.pdf {
+                if self.current_page + 1 < pdf.page_count() {
+                    self.current_page += 1;
+                    self.render_current_page(ctx);
+                }
+            }
+        }
+
+        if zoom_delta > 0.0 {
+            if do_fit {
+                self.zoom = 1.0;
+                self.offset = egui::Vec2::ZERO;
+            } else {
+                self.zoom = (self.zoom * zoom_delta).clamp(0.1, 10.0);
+            }
+            self.render_current_page(ctx);
+        } else if do_fit {
+            self.zoom = 1.0;
+            self.offset = egui::Vec2::ZERO;
+            self.render_current_page(ctx);
+        }
+
         egui::CentralPanel::default().show(ctx, |ui| {
+            // Top bar with filename and page info (for title-like display)
             ui.horizontal(|ui| {
                 ui.label("PDF Path:");
                 ui.text_edit_singleline(&mut self.last_path);
@@ -42,11 +97,9 @@ impl eframe::App for PdfApp {
                     self.load_pdf();
                     if self.pdf.is_some() {
                         self.render_current_page(ctx);
-                        // Basic title update
-                        // Note: for full, use _frame.set_window_title
                     }
                 }
-                if ui.button("Reload Page").clicked() {
+                if ui.button("Reload").clicked() {
                     self.render_current_page(ctx);
                 }
             });
@@ -87,14 +140,13 @@ impl eframe::App for PdfApp {
             }
 
             if let Some(texture) = &self.texture {
-                // Basic display with zoom (pan via drag not fully wired for simplicity in this story)
                 let size = texture.size_vec2() * self.zoom;
                 ui.image((texture.id(), size));
                 ui.small(
-                    "Drag not implemented yet; use zoom buttons. Placeholder render from pdf_core.",
+                    "Keyboard: ←/→ pages, +/- zoom, F fit, mouse wheel zoom. (Placeholder render)",
                 );
             } else {
-                ui.label("No PDF loaded. Enter path (e.g. a real PDF file) above and click Load.");
+                ui.label("No PDF loaded. Enter path above and click Load.");
             }
         });
     }

@@ -63,8 +63,8 @@
         "Tests pass"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added keyboard shortcuts (arrows, PageUp/Down, +/-, F), mouse wheel zoom, toolbar buttons already present from US-003. Used egui 0.27 ctx.input(|i|) closure correctly. Re-renders only on explicit nav/zoom (no per-frame). All checks (fmt/check/test/clippy -D) pass cleanly."
     },
     {
       "id": "US-005",
