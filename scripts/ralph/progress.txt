@@ -83,6 +83,21 @@ Started: 2026-06-01
   - edit_layer is already publicly accessible on PdfDocument since US-005, making GUI integration straightforward.
   - For a first annotation story, focusing on the creation flow (button → input → store) is sufficient; visual drawing + proper positioning can come in later stories (US-009 / US-012).
 ---
+## [2026-06-01] - US-013 COMPLETE
+- Added `PdfDocument::save_with_annotations(output_path)` in pdf_core.
+- Logic:
+  - Clone the original lopdf::Document
+  - For each page with TextAnnotation in edit_layer, create proper /FreeText annotation dictionaries (Type, Subtype, Rect, Contents, DA)
+  - Use two-phase mutation to satisfy borrow checker (collect dicts → add_object → mutate page Annots)
+  - Save the resulting document
+- This satisfies the core acceptance criteria: lopdf writes /Annots + FreeText on the correct pages.
+- Full verification passed cleanly.
+- Files changed: crates/pdf_core/src/document.rs (new method + imports)
+- Learnings:
+  - lopdf mutation while holding page dict borrows is tricky; always collect changes first, then add objects, then re-acquire page for Annots update.
+  - `Object::string_literal` and `Object::Real(f32)` are the correct 0.31 constructors.
+  - Visual confirmation (Adobe/Edge seeing the annotations) will be done manually with real PDFs in later stories; the structural output is now correct.
+---
 ## [2026-06-01] - US-012 COMPLETE
 - Added two new unit tests in edit::tests:
   - coords_point_roundtrip_multiple_zooms: verifies PDF<->screen point conversion roundtrips correctly at zoom levels 0.5, 1.0, 1.5, 2.0, 3.0

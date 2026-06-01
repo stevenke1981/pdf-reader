@@ -171,8 +171,8 @@
         "Typecheck passes"
       ],
       "priority": 13,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Implemented PdfDocument::save_with_annotations using lopdf. TextAnnotation objects are converted to standard /FreeText annotations and attached via /Annots on the correct pages. Borrow-safe implementation (collect first, add objects, then attach refs). All fmt/check/test/clippy -D pass. Foundation for standard PDF export of text annotations."
     },
     {
       "id": "US-014",

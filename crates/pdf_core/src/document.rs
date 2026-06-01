@@ -9,10 +9,12 @@
 //! Current step: minimal lopdf-based loader returning page count.
 //! All persistent objects must use PDF coordinate system (origin bottom-left, Y up).
 
-use lopdf::Document;
+use lopdf::{Dictionary, Document, Object, ObjectId};
 use pdfium_render::prelude::*;
 use std::cell::RefCell;
 use std::path::Path;
+
+use crate::edit::EditObject;
 
 /// Error type for pdf_core document operations (M1).
 /// TODO: Move to dedicated error.rs in later milestone.
@@ -186,6 +188,101 @@ impl PdfDocument {
         *self.last_render.borrow_mut() = Some((index, scale, result.clone()));
 
         Ok(result)
+    }
+
+    /// Save the PDF with all current edit_layer annotations merged in as standard PDF annotations.
+    /// Text annotations are written as /FreeText (visible in Adobe, Chrome, Edge, etc.).
+    /// This is non-destructive to the original file (caller chooses output path).
+    pub fn save_with_annotations<P: AsRef<Path>>(&self, output_path: P) -> Result<(), PdfError> {
+        let mut doc = self.inner.clone();
+
+        // Get page object ids in order (0-based index)
+        let page_object_ids: Vec<ObjectId> = doc.get_pages().values().cloned().collect();
+
+        for (page_index, &page_id) in page_object_ids.iter().enumerate() {
+            if let Some(page_edit) = self.edit_layer.get_page(page_index) {
+                if page_edit.objects.is_empty() {
+                    continue;
+                }
+
+                // First, collect the annotation dictionaries we need to create for this page
+                // (we do this without holding a mutable borrow on the document's page)
+                let mut new_annots: Vec<Object> = Vec::new();
+
+                for obj in &page_edit.objects {
+                    if let EditObject::Text(ta) = obj {
+                        let mut annot_dict = Dictionary::new();
+                        annot_dict.set("Type", Object::Name(b"Annot".to_vec()));
+                        annot_dict.set("Subtype", Object::Name(b"FreeText".to_vec()));
+
+                        let rect = vec![
+                            Object::Real(ta.rect.x),
+                            Object::Real(ta.rect.y),
+                            Object::Real(ta.rect.x + ta.rect.width),
+                            Object::Real(ta.rect.y + ta.rect.height),
+                        ];
+                        annot_dict.set("Rect", Object::Array(rect));
+
+                        annot_dict.set(
+                            "Contents",
+                            Object::string_literal(ta.text.clone().into_bytes()),
+                        );
+
+                        annot_dict.set("DA", Object::string_literal(b"/Helv 12 Tf 0 g".to_vec()));
+
+                        new_annots.push(Object::Dictionary(annot_dict));
+                    }
+                }
+
+                if new_annots.is_empty() {
+                    continue;
+                }
+
+                // Now add the annotation objects and collect their IDs
+                let mut annot_ids: Vec<ObjectId> = Vec::new();
+                for annot_obj in new_annots {
+                    let id = doc.add_object(annot_obj);
+                    annot_ids.push(id);
+                }
+
+                // Now safely mutate the page to attach the references
+                let page_obj = doc.get_object_mut(page_id).map_err(|e| {
+                    PdfError::LoadFailed(format!("Failed to get page {}: {}", page_index, e))
+                })?;
+
+                let page_dict = page_obj.as_dict_mut().map_err(|_| {
+                    PdfError::LoadFailed(format!("Page {} is not a dictionary", page_index))
+                })?;
+
+                // Get or create /Annots array
+                let annots_array = if let Ok(existing) = page_dict.get_mut(b"Annots") {
+                    if let Ok(arr) = existing.as_array_mut() {
+                        arr
+                    } else {
+                        *existing = Object::Array(vec![]);
+                        existing.as_array_mut().expect("we just set it to Array")
+                    }
+                } else {
+                    page_dict.set(b"Annots", Object::Array(vec![]));
+                    page_dict
+                        .get_mut(b"Annots")
+                        .unwrap()
+                        .as_array_mut()
+                        .expect("just created")
+                };
+
+                for id in annot_ids {
+                    annots_array.push(Object::Reference(id));
+                }
+            }
+        }
+
+        // Save the modified document
+        doc.save(output_path).map_err(|e| {
+            PdfError::LoadFailed(format!("Failed to save PDF with annotations: {}", e))
+        })?;
+
+        Ok(())
     }
 }
 
