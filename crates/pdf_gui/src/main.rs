@@ -37,10 +37,40 @@ struct PdfApp {
     // US-010: editing existing annotation
     editing_id: Option<u64>,
     editing_text: String,
+    // US-014: Save As dialog state
+    show_save_as: bool,
+    save_as_path: String,
+    save_success: Option<String>,
 }
 
 impl eframe::App for PdfApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // US-014: Top menu bar with non-destructive "另存新檔"
+        egui::TopBottomPanel::top("menu_bar").show(ctx, |ui| {
+            egui::menu::bar(ui, |ui| {
+                ui.menu_button("File", |ui| {
+                    if ui.button("另存新檔... (Save As)").clicked() {
+                        self.show_save_as = true;
+                        if self.pdf.is_some() {
+                            // Suggest a default name next to the original
+                            let original = &self.last_path;
+                            self.save_as_path = if original.is_empty() {
+                                "output_annotated.pdf".to_string()
+                            } else {
+                                // Simple default: append _annotated before extension
+                                if let Some(dot) = original.rfind('.') {
+                                    format!("{}_annotated{}", &original[..dot], &original[dot..])
+                                } else {
+                                    format!("{}_annotated.pdf", original)
+                                }
+                            };
+                        }
+                        ui.close_menu();
+                    }
+                });
+            });
+        });
+
         // Keyboard + mouse wheel navigation (US-004)
         // Use egui 0.27+ input reader closure to avoid E0061/E0282
         let mut page_delta: isize = 0;
@@ -241,6 +271,40 @@ impl eframe::App for PdfApp {
                                     self.editing_text.clear();
                                 }
                             });
+                        });
+                }
+
+                // US-014: Save As dialog (non-destructive by design)
+                if self.show_save_as {
+                    egui::Window::new("另存新檔 (Save As)")
+                        .collapsible(false)
+                        .show(ctx, |ui| {
+                            ui.label("Output path (will not overwrite original):");
+                            ui.text_edit_singleline(&mut self.save_as_path);
+
+                            ui.horizontal(|ui| {
+                                if ui.button("Save").clicked() {
+                                    if let Some(pdf) = &self.pdf {
+                                        match pdf.save_with_annotations(&self.save_as_path) {
+                                            Ok(()) => {
+                                                self.save_success = Some(format!("Saved to {}", self.save_as_path));
+                                                self.error = None;
+                                            }
+                                            Err(e) => {
+                                                self.error = Some(format!("Save failed: {}", e));
+                                            }
+                                        }
+                                    }
+                                    self.show_save_as = false;
+                                }
+                                if ui.button("Cancel").clicked() {
+                                    self.show_save_as = false;
+                                }
+                            });
+
+                            if let Some(msg) = &self.save_success {
+                                ui.colored_label(egui::Color32::GREEN, msg);
+                            }
                         });
                 }
             } else {

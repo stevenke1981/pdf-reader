@@ -185,8 +185,8 @@
         "Typecheck passes"
       ],
       "priority": 14,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added top 'File' menu with '另存新檔... (Save As)' that opens a dialog for output path. Calls the existing save_with_annotations (non-destructive by design). Default suggested filename based on original. No overwrite option exists. All fmt/check/test/clippy -D pass."
     },
     {
       "id": "US-015",
