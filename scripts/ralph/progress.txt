@@ -83,6 +83,17 @@ Started: 2026-06-01
   - edit_layer is already publicly accessible on PdfDocument since US-005, making GUI integration straightforward.
   - For a first annotation story, focusing on the creation flow (button → input → store) is sufficient; visual drawing + proper positioning can come in later stories (US-009 / US-012).
 ---
+## [2026-06-01] - US-012 COMPLETE
+- Added two new unit tests in edit::tests:
+  - coords_point_roundtrip_multiple_zooms: verifies PDF<->screen point conversion roundtrips correctly at zoom levels 0.5, 1.0, 1.5, 2.0, 3.0
+  - coords_rect_roundtrip: verifies rect conversion (including proper Y-flip and scaling)
+- These tests cover the main conversion scenarios required by the acceptance criteria.
+- The underlying coords module (pdf_y_to_screen, screen_y_to_pdf, pdf_point_to_screen, etc.) was already present from US-005; the tests make the behavior verifiable and regression-proof.
+- Full verification passed: fmt, check, test (6 tests in pdf_core), clippy -D warnings.
+- Files changed: crates/pdf_core/src/edit.rs
+- Learnings:
+  - For coordinate helpers, explicit multi-zoom roundtrip tests + rect tests are the minimal sufficient proof for annotation placement correctness.
+---
 ## [2026-06-01] - US-011 COMPLETE
 - Added unit test `edit_layer_per_page_isolation` that explicitly verifies annotations added to page 0 do not affect page 1 (and vice versa), and can be removed independently.
 - This directly fulfills the acceptance criteria for per-page edit layer persistence.

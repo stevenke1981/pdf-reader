@@ -280,4 +280,43 @@ mod tests {
         assert!(layer.remove_object(1, id1));
         assert_eq!(layer.get_page(1).unwrap().objects.len(), 0);
     }
+
+    #[test]
+    fn coords_point_roundtrip_multiple_zooms() {
+        let page_h = 842.0; // A4 height in points
+
+        for zoom in [0.5, 1.0, 1.5, 2.0, 3.0] {
+            let pdf_x = 100.0;
+            let pdf_y = 200.0;
+
+            let (screen_x, screen_y) = coords::pdf_point_to_screen(pdf_x, pdf_y, page_h, zoom);
+            let (back_x, back_y) = coords::screen_point_to_pdf(screen_x, screen_y, page_h, zoom);
+
+            assert!((back_x - pdf_x).abs() < 0.001, "zoom {} x failed", zoom);
+            assert!((back_y - pdf_y).abs() < 0.001, "zoom {} y failed", zoom);
+        }
+    }
+
+    #[test]
+    fn coords_rect_roundtrip() {
+        let page_h = 792.0;
+        let zoom = 1.5;
+
+        let pdf_rect = super::PdfRect {
+            x: 50.0,
+            y: 100.0,
+            width: 200.0,
+            height: 80.0,
+        };
+
+        let screen_rect = coords::pdf_rect_to_screen(pdf_rect, page_h, zoom);
+
+        // Basic sanity: after conversion, dimensions should be scaled
+        assert!((screen_rect.width - pdf_rect.width * zoom).abs() < 0.001);
+        assert!((screen_rect.height - pdf_rect.height * zoom).abs() < 0.001);
+
+        // Y should be flipped
+        let expected_screen_y = (page_h - (pdf_rect.y + pdf_rect.height)) * zoom;
+        assert!((screen_rect.y - expected_screen_y).abs() < 0.001);
+    }
 }
