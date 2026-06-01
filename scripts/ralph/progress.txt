@@ -262,5 +262,16 @@ Started: 2026-06-01
   - Use `response.dragged()` + `response.drag_delta()` for egui drag, not separate dragging state
   - Selection state requires careful reset on page changes / undo / redo / delete
   - `egui::Rect::contains` expects `Pos2`, not `Vec2` — always use `egui::pos2(x, y)`
-  - Clippy lint `unnecessary_unwrap`: use `if let Some(x) = val` instead of `val.is_some() + val.unwrap()`
+   - Clippy lint `unnecessary_unwrap`: use `if let Some(x) = val` instead of `val.is_some() + val.unwrap()`
+   ---
+
+## [2026-06-01] - Print feature (bonus, beyond MVP)
+- Added shell_print() using raw Win32 FFI to shell32!ShellExecuteW with "print" verb
+- Pressing Print saves current annotations to temp file, then prints that file
+- This ensures print output includes all text annotations
+- Top bar "Print" button (next to Save As) + Ctrl+P shortcut
+- Added "列印", "正在列印...", "列印失敗：" zh-TW translations
+- Full verification (fmt + check + test + clippy -D) all pass
+- Files changed: crates/pdf_gui/src/main.rs, crates/pdf_gui/src/i18n.rs
+- All 17 PRD stories remain passes: true; this is an additional user-requested feature
 ---
