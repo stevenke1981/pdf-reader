@@ -265,7 +265,18 @@ Started: 2026-06-01
    - Clippy lint `unnecessary_unwrap`: use `if let Some(x) = val` instead of `val.is_some() + val.unwrap()`
    ---
 
-## [2026-06-01] - Print feature (bonus, beyond MVP)
+## [2026-06-01] - UX improvements (mouse wheel zoom, drag pan, drag-drop, print preview)
+- Mouse wheel zoom: scroll up/down to zoom in/out (replaces ScrollArea scroll behavior)
+- Left-click drag pan: drag page to pan when no annotation is selected and not in text mode
+- Drag and drop: drop PDF files onto the app window to open them automatically
+- Print preview dialog: shows before printing with page range options (all/current/custom)
+- Added pan_offset state for custom panning (replaced ScrollArea with manual pan)
+- Added show_print_preview state and print_page_range for preview dialog
+- Added zh-TW translations: 列印預覽, 總頁數, 頁面範圍, 所有頁面, 目前頁面, 自訂
+- Refactored draw_annotations to draw_annotations_on_painter for use with allocate_painter
+- Full verification (fmt + check + test + clippy -D) all pass
+- Files changed: crates/pdf_gui/src/main.rs, crates/pdf_gui/src/i18n.rs
+---
 - Added shell_print() using raw Win32 FFI to shell32!ShellExecuteW with "print" verb
 - Pressing Print saves current annotations to temp file, then prints that file
 - This ensures print output includes all text annotations

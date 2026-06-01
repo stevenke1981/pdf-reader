@@ -1,7 +1,7 @@
 {
   "objective": "Complete all user stories in scripts/ralph/prd.json",
   "status": "complete",
-  "lastCompletedStory": "Print feature (bonus)",
+  "lastCompletedStory": "UX improvements (zoom/pan/drag-drop/print-preview)",
   "mode": "opencode-hook",
   "projectPath": "D:\\pdf-reader",
   "sessionID": "ses_17e1685e1ffeZSL58RpwW3wVXg",
