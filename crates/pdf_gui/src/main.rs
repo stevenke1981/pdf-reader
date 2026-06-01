@@ -130,6 +130,14 @@ impl eframe::App for PdfApp {
             ui.horizontal(|ui| {
                 ui.label("PDF Path:");
                 ui.text_edit_singleline(&mut self.last_path);
+                if ui.button("Browse...").clicked() {
+                    if let Some(path) = rfd::FileDialog::new()
+                        .add_filter("PDF", &["pdf"])
+                        .pick_file()
+                    {
+                        self.last_path = path.display().to_string();
+                    }
+                }
                 if ui.button("Load").clicked() {
                     self.load_pdf();
                     if self.pdf.is_some() {
@@ -280,7 +288,18 @@ impl eframe::App for PdfApp {
                         .collapsible(false)
                         .show(ctx, |ui| {
                             ui.label("Output path (will not overwrite original):");
-                            ui.text_edit_singleline(&mut self.save_as_path);
+                            ui.horizontal(|ui| {
+                                ui.text_edit_singleline(&mut self.save_as_path);
+                                if ui.button("Browse...").clicked() {
+                                    if let Some(path) = rfd::FileDialog::new()
+                                        .add_filter("PDF", &["pdf"])
+                                        .set_file_name("annotated.pdf")
+                                        .save_file()
+                                    {
+                                        self.save_as_path = path.display().to_string();
+                                    }
+                                }
+                            });
 
                             ui.horizontal(|ui| {
                                 if ui.button("Save").clicked() {

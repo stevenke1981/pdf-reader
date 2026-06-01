@@ -83,6 +83,17 @@ Started: 2026-06-01
   - edit_layer is already publicly accessible on PdfDocument since US-005, making GUI integration straightforward.
   - For a first annotation story, focusing on the creation flow (button → input → store) is sufficient; visual drawing + proper positioning can come in later stories (US-009 / US-012).
 ---
+## [2026-06-01] - US-015 COMPLETE
+- Added rfd = "0.14" dependency for native file dialogs (excellent Windows support)
+- "Browse..." button next to PDF Path uses rfd::FileDialog to pick .pdf files
+- In Save As dialog, added "Browse..." that uses save_file() dialog with default name
+- This completes native dialog integration for both load and export paths
+- Full verification passed cleanly
+- Files changed: crates/pdf_gui/Cargo.toml, crates/pdf_gui/src/main.rs
+- Learnings:
+  - rfd is very lightweight and works well with egui without blocking the UI (it uses native calls).
+  - Adding "Browse..." alongside manual path entry is good UX for power users who want to paste paths.
+---
 ## [2026-06-01] - US-014 COMPLETE
 - Added top menu bar "File → 另存新檔... (Save As)"
 - Opens a simple egui Window with editable output path (pre-filled with suggested _annotated name)

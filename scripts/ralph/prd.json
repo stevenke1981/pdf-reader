@@ -198,8 +198,8 @@
         "Typecheck passes"
       ],
       "priority": 15,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Integrated rfd 0.14 for native Windows file dialogs. Added 'Browse...' for opening PDF and for choosing Save As output path. Both Open and Save As flows now use proper native dialogs. All fmt/check/test/clippy -D pass."
     },
     {
       "id": "US-016",
