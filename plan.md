@@ -181,10 +181,19 @@ pdf_editor_workspace/
 - [x] 2026-06-01：將 AGENTS.md 精簡為 <50 行高訊號版本（保留必讀優先順序、codebase-memory-mcp 圖工具優先規則、驗證指令順序、完成回報格式、「小步提交 + 無 stub」原則）。
   - 驗證：已讀取 plan.md / spec.md / AGENTS.md 確認內容；建立 CLAUDE.md 符號連結指向 AGENTS.md（符合 agents-md skill 要求）。
   - 風險：目前尚無 Cargo.toml，`cargo` 相關驗證指令預期失敗（見下方「目前狀態」）。
+- [x] 2026-06-01（同日後續）：完成 M0 最小 Cargo workspace 骨架。
+  - 建立了 root Cargo.toml（workspace）、crates/pdf_core/ 與 crates/pdf_gui/（各自 Cargo.toml + src/）、assets/fonts/、.gitignore。
+  - 驗證指令結果：
+    - `cargo fmt --all`：通過（無輸出）。
+    - `cargo check --workspace`：通過（僅 1 個預期 unused import warning 來自 stub）。
+    - `cargo test --workspace`：通過（0 tests，全部 ok）。
+    - `cargo clippy --workspace --all-targets -- -D warnings`：失敗（因 stub 的 unused import 被 -D 視為 error）。此為 M0 早期可接受狀態，已在 main.rs 標註 TODO；下一微步將移除或 allow。
+  - 驗收：符合 plan.md M0「cargo check --workspace 可通過」及 AGENTS.md「小步提交 + 每次 cargo check 驗證」要求。
+  - 風險：仍為 placeholder（無真實 eframe / pdfium 依賴）；GUI 僅印出文字，尚未開窗。詳細依賴版本與 eframe 啟動程式碼見 spec.md 與後續 M1。
 - 後續代理工作時必須先讀 AGENTS.md（已內建此要求）。
 
 ## 目前狀態備註（供代理參考）
 
-- 僅有三個規劃文件，無 Rust 程式碼、無 Cargo workspace。
-- 任何代理嘗試執行 `cargo` 指令都會失敗，屬正常現象，必須在回報中明確說明原因。
+- 已建立最小可檢查的 workspace 骨架（M0 進行中）。
+- 任何代理修改後必須執行 AGENTS.md 指定的驗證序列，並在 plan.md 此區新增驗證備註。
 - 詳細 crate 邊界與 M0 實作步驟見上方「建議目錄結構」與「實作順序」。

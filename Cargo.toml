@@ -1,0 +1,16 @@
+[workspace]
+members = [
+    "crates/pdf_core",
+    "crates/pdf_gui",
+]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.80"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/your-org/pdf-reader"  # TODO: update when real repo created
+
+[workspace.dependencies]
+# TODO (M1+): pdfium-render, lopdf, thiserror, anyhow, image, arboard, eframe, egui
+# See plan.md for exact technical selections.

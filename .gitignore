@@ -1,0 +1,37 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock  # remove if you want to commit lockfile for workspace
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*~
+
+# Windows / Pdfium
+*.dll
+*.pdb
+pdfium.dll
+pdfium-*.dll
+
+# Assets (fonts are large; keep only .gitkeep or specific small files)
+assets/fonts/*.ttf
+assets/fonts/*.ttc
+assets/fonts/*.otf
+!assets/fonts/.gitkeep
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+*.exe
+*.msi
+dist/
+release/
+debug/
+
+# Temp / logs
+*.log
+*.tmp

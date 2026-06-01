@@ -1,0 +1,10 @@
+[package]
+name = "pdf_core"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# TODO: add pdfium-render, lopdf, thiserror, image etc. per plan.md M1-M5
+# Keep this crate free of GUI dependencies.
