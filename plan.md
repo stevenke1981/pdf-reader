@@ -183,12 +183,13 @@ pdf_editor_workspace/
   - 風險：目前尚無 Cargo.toml，`cargo` 相關驗證指令預期失敗（見下方「目前狀態」）。
 - [x] 2026-06-01（同日後續）：完成 M0 最小 Cargo workspace 骨架。
   - 建立了 root Cargo.toml（workspace）、crates/pdf_core/ 與 crates/pdf_gui/（各自 Cargo.toml + src/）、assets/fonts/、.gitignore。
-  - 驗證指令結果：
+  - 驗證指令結果（初始骨架）：
     - `cargo fmt --all`：通過（無輸出）。
     - `cargo check --workspace`：通過（僅 1 個預期 unused import warning 來自 stub）。
     - `cargo test --workspace`：通過（0 tests，全部 ok）。
     - `cargo clippy --workspace --all-targets -- -D warnings`：失敗（因 stub 的 unused import 被 -D 視為 error）。此為 M0 早期可接受狀態，已在 main.rs 標註 TODO；下一微步將移除或 allow。
   - 驗收：符合 plan.md M0「cargo check --workspace 可通過」及 AGENTS.md「小步提交 + 每次 cargo check 驗證」要求。
+  - 後續微步驗證（同日）：移除未使用 import 後，完整序列 `fmt && check && test && clippy -D warnings` 全部通過（無錯誤、無警告）。這是 M0 骨架的乾淨可交付狀態。
   - 風險：仍為 placeholder（無真實 eframe / pdfium 依賴）；GUI 僅印出文字，尚未開窗。詳細依賴版本與 eframe 啟動程式碼見 spec.md 與後續 M1。
 - 後續代理工作時必須先讀 AGENTS.md（已內建此要求）。
 
