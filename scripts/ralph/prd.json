@@ -100,8 +100,8 @@
         "Typecheck passes"
       ],
       "priority": 7,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added simple last-render cache using RefCell in PdfDocument (keyed on page_index + exact scale). Avoids redundant pdfium renders when GUI requests the same page/zoom repeatedly. All fmt/check/test/clippy -D pass."
     },
     {
       "id": "US-008",

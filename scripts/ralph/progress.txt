@@ -72,6 +72,16 @@ Started: 2026-06-01
   - Runtime pdfium.dll requirement noted for later Windows packaging
 ---
 
+## [2026-06-01] - US-007 COMPLETE
+- Added basic render cache in PdfDocument (last rendered page + scale) using RefCell for interior mutability.
+- Cache hit avoids calling pdfium-render again for the same (page, zoom) pair.
+- This directly improves repeated zoom operations in the GUI (no redundant heavy renders).
+- Full verification (fmt + check + test + clippy -D) passed cleanly.
+- Files changed: crates/pdf_core/src/document.rs
+- Learnings:
+  - Simple last-result cache already gives big perceived improvement for the current button-based zoom UX.
+  - RefCell was the minimal way to add mutation while keeping &self signature for render_page.
+---
 ## [2026-06-01] - US-006 COMPLETE
 - Replaced placeholder in `render_page` with actual Pdfium rendering.
 - Used working pdfium-render 0.8 API: `page.render(width as i32, height as i32, None)` + `as_raw_bytes()`.

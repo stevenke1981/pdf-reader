@@ -11,6 +11,7 @@
 
 use lopdf::Document;
 use pdfium_render::prelude::*;
+use std::cell::RefCell;
 use std::path::Path;
 
 /// Error type for pdf_core document operations (M1).
@@ -45,6 +46,8 @@ pub struct PdfDocument {
     path: std::path::PathBuf,
     /// In-memory edit layer (M2 foundation). Non-destructive.
     pub edit_layer: crate::edit::EditLayer,
+    /// Very simple render cache for US-007 (current page + exact scale).
+    last_render: RefCell<Option<(usize, f32, RenderedPage)>>,
 }
 
 impl PdfDocument {
@@ -59,6 +62,7 @@ impl PdfDocument {
             page_count,
             path: path_buf,
             edit_layer: crate::edit::EditLayer::new(),
+            last_render: RefCell::new(None),
         })
     }
 
@@ -124,8 +128,7 @@ pub struct PageInfo {
 }
 
 /// Basic rendered page result (M1 target).
-/// TODO: Replace with real pdfium-render output. Currently a stub.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct RenderedPage {
     pub width_px: u32,
     pub height_px: u32,
@@ -135,6 +138,13 @@ pub struct RenderedPage {
 impl PdfDocument {
     /// Render a page to RGBA bitmap at given scale using real Pdfium.
     pub fn render_page(&self, index: usize, scale: f32) -> Result<RenderedPage, PdfError> {
+        // Simple cache for US-007: hit if same page and exact same scale
+        if let Some((cached_page, cached_scale, cached)) = &*self.last_render.borrow() {
+            if *cached_page == index && (*cached_scale - scale).abs() < 0.001 {
+                return Ok(cached.clone());
+            }
+        }
+
         let info = self
             .get_page_info(index)
             .ok_or(PdfError::PageNotFound(index))?;
@@ -166,11 +176,16 @@ impl PdfDocument {
 
         let rgba = bitmap.as_raw_bytes().to_vec();
 
-        Ok(RenderedPage {
+        let result = RenderedPage {
             width_px,
             height_px,
             rgba,
-        })
+        };
+
+        // Store in cache
+        *self.last_render.borrow_mut() = Some((index, scale, result.clone()));
+
+        Ok(result)
     }
 }
 
