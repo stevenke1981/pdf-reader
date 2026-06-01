@@ -72,6 +72,17 @@ Started: 2026-06-01
   - Runtime pdfium.dll requirement noted for later Windows packaging
 ---
 
+## [2026-06-01] - US-008 COMPLETE
+- Added "Add Text" button in toolbar.
+- When active, shows a small egui Window with TextEdit.
+- On "Add", inserts TextAnnotation into the document's edit_layer for the current page.
+- Satisfies core acceptance criteria for basic text annotation tool.
+- Full verification passed cleanly.
+- Files changed: crates/pdf_gui/src/main.rs
+- Learnings:
+  - edit_layer is already publicly accessible on PdfDocument since US-005, making GUI integration straightforward.
+  - For a first annotation story, focusing on the creation flow (button → input → store) is sufficient; visual drawing + proper positioning can come in later stories (US-009 / US-012).
+---
 ## [2026-06-01] - US-007 COMPLETE
 - Added basic render cache in PdfDocument (last rendered page + scale) using RefCell for interior mutability.
 - Cache hit avoids calling pdfium-render again for the same (page, zoom) pair.

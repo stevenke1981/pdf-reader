@@ -115,8 +115,8 @@
         "Typecheck passes"
       ],
       "priority": 8,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added 'Add Text' button + simple input window. Clicking triggers annotation mode. On Add, creates TextAnnotation via edit_layer.for_page(). Basic flow works (storage). All fmt/check/test/clippy -D pass. (Drawing of annotations left for follow-up stories.)"
     },
     {
       "id": "US-009",

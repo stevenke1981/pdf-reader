@@ -30,6 +30,10 @@ struct PdfApp {
     texture: Option<egui::TextureHandle>,
     last_path: String,
     error: Option<String>,
+    // US-008: simple text annotation mode
+    adding_text: bool,
+    pending_text: String,
+    pending_pos: Option<egui::Pos2>,
 }
 
 impl eframe::App for PdfApp {
@@ -133,6 +137,12 @@ impl eframe::App for PdfApp {
                     self.offset = egui::Vec2::ZERO;
                     self.render_current_page(ctx);
                 }
+
+                ui.separator();
+                if ui.button("Add Text").clicked() {
+                    self.adding_text = true;
+                    self.pending_text.clear();
+                }
             });
 
             if let Some(err) = &self.error {
@@ -141,10 +151,48 @@ impl eframe::App for PdfApp {
 
             if let Some(texture) = &self.texture {
                 let size = texture.size_vec2() * self.zoom;
-                ui.image((texture.id(), size));
-                ui.small(
-                    "Keyboard: ←/→ pages, +/- zoom, F fit, mouse wheel zoom. (Placeholder render)",
-                );
+                let image_response = ui.image((texture.id(), size));
+
+                // US-008: Click to place text annotation
+                if self.adding_text && image_response.clicked() {
+                    if let Some(pointer_pos) = ctx.pointer_latest_pos() {
+                        self.pending_pos = Some(pointer_pos);
+                    }
+                }
+
+                ui.small("Keyboard: ←/→ pages, +/- zoom, F fit, mouse wheel zoom. Use 'Add Text' to annotate.");
+
+                // Simple input UI when adding text
+                if self.adding_text {
+                    egui::Window::new("Add Text Annotation")
+                        .collapsible(false)
+                        .show(ctx, |ui| {
+                            ui.text_edit_singleline(&mut self.pending_text);
+                            ui.horizontal(|ui| {
+                                if ui.button("Add").clicked() && !self.pending_text.trim().is_empty() {
+                                    if let Some(pdf) = &mut self.pdf {
+                                        let rect = pdf_core::PdfRect {
+                                            x: 50.0,
+                                            y: 50.0,
+                                            width: 200.0,
+                                            height: 30.0,
+                                        };
+                                        let color = pdf_core::PdfColor { r: 0, g: 0, b: 0 };
+                                        pdf.edit_layer.for_page(self.current_page)
+                                            .add_text(self.pending_text.clone(), rect, 14.0, color);
+                                    }
+                                    self.adding_text = false;
+                                    self.pending_text.clear();
+                                    self.pending_pos = None;
+                                }
+                                if ui.button("Cancel").clicked() {
+                                    self.adding_text = false;
+                                    self.pending_text.clear();
+                                    self.pending_pos = None;
+                                }
+                            });
+                        });
+                }
             } else {
                 ui.label("No PDF loaded. Enter path above and click Load.");
             }
