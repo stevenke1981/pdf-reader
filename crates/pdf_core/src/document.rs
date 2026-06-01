@@ -296,6 +296,16 @@ impl PdfDocument {
 
         Ok(())
     }
+
+    /// US-017: Basic undo for the last annotation action.
+    pub fn undo(&mut self) -> bool {
+        self.edit_layer.undo()
+    }
+
+    /// US-017: Redo the last undone annotation action.
+    pub fn redo(&mut self) -> bool {
+        self.edit_layer.redo()
+    }
 }
 
 #[cfg(test)]

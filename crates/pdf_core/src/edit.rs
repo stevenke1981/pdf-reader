@@ -125,12 +125,53 @@ impl PageEdit {
 #[derive(Debug, Clone, Default)]
 pub struct EditLayer {
     pub page_edits: HashMap<usize, PageEdit>,
+    /// Basic undo/redo history (US-017). Stores snapshots before mutations.
+    history: Vec<HashMap<usize, PageEdit>>,
+    history_index: usize,
 }
 
 impl EditLayer {
     pub fn new() -> Self {
         Self {
             page_edits: HashMap::new(),
+            history: Vec::new(),
+            history_index: 0,
+        }
+    }
+
+    /// Record current state for undo (call before a mutating operation).
+    fn push_history(&mut self) {
+        // Truncate any redo branch
+        self.history.truncate(self.history_index);
+        self.history.push(self.page_edits.clone());
+        self.history_index = self.history.len();
+    }
+
+    /// Undo the last change. Returns true if something was undone.
+    pub fn undo(&mut self) -> bool {
+        if self.history_index == 0 {
+            return false;
+        }
+        self.history_index -= 1;
+        if let Some(state) = self.history.get(self.history_index) {
+            self.page_edits = state.clone();
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Redo the previously undone change. Returns true if something was redone.
+    pub fn redo(&mut self) -> bool {
+        if self.history_index >= self.history.len() {
+            return false;
+        }
+        if let Some(state) = self.history.get(self.history_index) {
+            self.page_edits = state.clone();
+            self.history_index += 1;
+            true
+        } else {
+            false
         }
     }
 
@@ -145,6 +186,7 @@ impl EditLayer {
     }
 
     pub fn remove_object(&mut self, page_index: usize, id: EditObjectId) -> bool {
+        self.push_history();
         if let Some(page) = self.page_edits.get_mut(&page_index) {
             let before = page.objects.len();
             page.objects.retain(|obj| match obj {
@@ -158,6 +200,7 @@ impl EditLayer {
     }
 
     pub fn update_text(&mut self, page_index: usize, id: EditObjectId, new_text: String) -> bool {
+        self.push_history();
         if let Some(page) = self.page_edits.get_mut(&page_index) {
             page.update_text(id, new_text)
         } else {

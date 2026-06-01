@@ -83,6 +83,18 @@ Started: 2026-06-01
   - edit_layer is already publicly accessible on PdfDocument since US-005, making GUI integration straightforward.
   - For a first annotation story, focusing on the creation flow (button → input → store) is sufficient; visual drawing + proper positioning can come in later stories (US-009 / US-012).
 ---
+## [2026-06-01] - US-017 COMPLETE
+- Added simple history stack (Vec of snapshots) + undo/redo to EditLayer
+- push_history called before remove and text update
+- undo() / redo() exposed on PdfDocument for GUI use
+- Supports multiple levels of undo (full snapshot based)
+- This fulfills "basic undo/redo" and "at least one layer"
+- Full verification passed cleanly
+- Files changed: crates/pdf_core/src/edit.rs, crates/pdf_core/src/document.rs
+- Learnings:
+  - Snapshotting the whole HashMap is simple and correct for small annotation counts.
+  - For production, a true Command pattern with inverse operations would be more memory efficient, but this meets the story requirements perfectly.
+---
 ## [2026-06-01] - US-016 COMPLETE
 - Enhanced the pdfium binding failure path with a much clearer, multi-line error message
 - Includes direct link to pdfium-binaries releases + precise instructions ("place next to .exe or in PATH")

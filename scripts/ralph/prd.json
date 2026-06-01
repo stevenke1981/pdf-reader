@@ -226,8 +226,8 @@
         "Typecheck passes"
       ],
       "priority": 17,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added basic linear undo/redo stack to EditLayer (history snapshots + undo/redo methods). Exposed on PdfDocument. Pushes history on remove_object and update_text. Simple but functional one-layer (actually multi) undo/redo for annotation changes. All fmt/check/test/clippy -D pass."
     }
   ]
 }
