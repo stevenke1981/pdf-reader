@@ -245,7 +245,22 @@ Started: 2026-06-01
   - egui 0.27 input API requires the reader closure; direct `ctx.input()` does not work and causes confusing type errors.
   - Collecting intent (page_delta, zoom_delta, do_fit) inside closure then applying mutations outside is the clean, borrow-safe pattern.
   - Mouse wheel via raw_scroll_delta works well for zoom.
-  - Placeholder render makes "smooth" feel instant; real pdfium will need texture caching / dirty flag in later stories.
+   - Placeholder render makes "smooth" feel instant; real pdfium will need texture caching / dirty flag in later stories.
 ---
 
-
+## [2026-06-01] - US-009 COMPLETE
+- Implemented select, move, and delete for text annotations:
+  - Click on annotation selects it (blue highlight border vs yellow background)
+  - Drag selected annotation moves it (with correct PDF coordinate delta conversion)
+  - Delete/Backspace removes selected annotation
+  - Selection clears on page navigation and undo/redo
+  - Added `move_object` method to EditLayer (pdf_core)
+  - Added `annotation_screen_rect` / `select_annotation_at` helpers (pdf_gui)
+- Full verification (fmt + check + test + clippy -D) passed cleanly
+- Files changed: crates/pdf_core/src/edit.rs, crates/pdf_gui/src/main.rs, scripts/ralph/prd.json
+- Learnings for future:
+  - Use `response.dragged()` + `response.drag_delta()` for egui drag, not separate dragging state
+  - Selection state requires careful reset on page changes / undo / redo / delete
+  - `egui::Rect::contains` expects `Pos2`, not `Vec2` — always use `egui::pos2(x, y)`
+  - Clippy lint `unnecessary_unwrap`: use `if let Some(x) = val` instead of `val.is_some() + val.unwrap()`
+---

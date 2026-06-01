@@ -207,6 +207,29 @@ impl EditLayer {
             false
         }
     }
+
+    /// Move an annotation to a new position (US-009). Delta is in PDF coordinate space.
+    pub fn move_object(&mut self, page_index: usize, id: EditObjectId, dx: f32, dy: f32) -> bool {
+        self.push_history();
+        if let Some(page) = self.page_edits.get_mut(&page_index) {
+            for obj in &mut page.objects {
+                match obj {
+                    EditObject::Text(t) if t.id == id => {
+                        t.rect.x += dx;
+                        t.rect.y += dy;
+                        return true;
+                    }
+                    EditObject::Image(i) if i.id == id => {
+                        i.rect.x += dx;
+                        i.rect.y += dy;
+                        return true;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        false
+    }
 }
 
 /// Coordinate conversion helpers (PDF bottom-left Y-up  <->  screen top-left Y-down).

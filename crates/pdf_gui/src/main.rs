@@ -1,15 +1,20 @@
-//! pdf_gui — basic PDF page display + navigation (US-003 / US-004).
+//! pdf_gui — Windows-first PDF viewer/editor shell.
 //!
-//! Loads PDF via pdf_core, renders pages with placeholder, basic zoom/pan-ready display + keyboard/mouse navigation.
-//! All PDF logic in pdf_core.
+//! The GUI keeps PDF parsing/rendering/export in pdf_core and focuses on
+//! interaction: open, navigate, zoom, text annotations, and Save As.
 
 use eframe::egui;
-use pdf_core::PdfDocument;
+use pdf_core::{coords, EditObject, PageInfo, PdfColor, PdfDocument, PdfRect, TextAnnotation};
+use std::path::{Path, PathBuf};
+
+const MIN_ZOOM: f32 = 0.25;
+const MAX_ZOOM: f32 = 4.0;
 
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([900.0, 700.0])
+            .with_inner_size([1180.0, 820.0])
+            .with_min_inner_size([900.0, 620.0])
             .with_title("PDF Reader"),
         ..Default::default()
     };
@@ -17,65 +22,604 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "PDF Reader",
         options,
-        Box::new(|_cc| Box::new(PdfApp::default())),
+        Box::new(|cc| {
+            install_cjk_fonts(&cc.egui_ctx);
+            configure_style(&cc.egui_ctx);
+            Box::new(PdfApp::default())
+        }),
     )
 }
 
-#[derive(Default)]
 struct PdfApp {
     pdf: Option<PdfDocument>,
     current_page: usize,
     zoom: f32,
-    offset: egui::Vec2,
     texture: Option<egui::TextureHandle>,
     last_path: String,
+    status: String,
     error: Option<String>,
-    // US-008: simple text annotation mode
     adding_text: bool,
     pending_text: String,
-    pending_pos: Option<egui::Pos2>,
-    // US-010: editing existing annotation
+    pending_pos: Option<egui::Vec2>,
     editing_id: Option<u64>,
     editing_text: String,
-    // US-014: Save As dialog state
+    selected_id: Option<u64>,
     show_save_as: bool,
     save_as_path: String,
-    save_success: Option<String>,
+}
+
+impl Default for PdfApp {
+    fn default() -> Self {
+        Self {
+            pdf: None,
+            current_page: 0,
+            zoom: 1.0,
+            texture: None,
+            last_path: String::new(),
+            status: "Open a PDF to begin.".to_string(),
+            error: None,
+            adding_text: false,
+            pending_text: String::new(),
+            pending_pos: None,
+            editing_id: None,
+            editing_text: String::new(),
+            selected_id: None,
+            show_save_as: false,
+            save_as_path: String::new(),
+        }
+    }
 }
 
 impl eframe::App for PdfApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        // US-014: Top menu bar with non-destructive "另存新檔"
-        egui::TopBottomPanel::top("menu_bar").show(ctx, |ui| {
-            egui::menu::bar(ui, |ui| {
-                ui.menu_button("File", |ui| {
-                    if ui.button("另存新檔... (Save As)").clicked() {
-                        self.show_save_as = true;
-                        if self.pdf.is_some() {
-                            // Suggest a default name next to the original
-                            let original = &self.last_path;
-                            self.save_as_path = if original.is_empty() {
-                                "output_annotated.pdf".to_string()
-                            } else {
-                                // Simple default: append _annotated before extension
-                                if let Some(dot) = original.rfind('.') {
-                                    format!("{}_annotated{}", &original[..dot], &original[dot..])
-                                } else {
-                                    format!("{}_annotated.pdf", original)
-                                }
-                            };
+        self.handle_shortcuts(ctx);
+        self.show_top_bar(ctx);
+        self.show_tool_panel(ctx);
+        self.show_annotation_panel(ctx);
+        self.show_canvas(ctx);
+        self.show_text_dialog(ctx);
+        self.show_edit_dialog(ctx);
+        self.show_save_as_dialog(ctx);
+    }
+}
+
+impl PdfApp {
+    fn show_top_bar(&mut self, ctx: &egui::Context) {
+        egui::TopBottomPanel::top("top_bar")
+            .frame(egui::Frame::none().fill(egui::Color32::from_rgb(31, 36, 44)))
+            .show(ctx, |ui| {
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.heading(egui::RichText::new("PDF Reader").color(egui::Color32::WHITE));
+                    ui.separator();
+                    ui.label(
+                        egui::RichText::new("Windows PDF viewer/editor")
+                            .color(egui::Color32::from_rgb(190, 198, 210)),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("Save As").clicked() {
+                            self.prepare_save_as();
                         }
-                        ui.close_menu();
+                        if ui.button("Open").clicked() {
+                            self.open_dialog(ctx);
+                        }
+                    });
+                });
+                ui.add_space(8.0);
+            });
+    }
+
+    fn show_tool_panel(&mut self, ctx: &egui::Context) {
+        egui::SidePanel::left("tools")
+            .resizable(false)
+            .exact_width(260.0)
+            .frame(panel_frame())
+            .show(ctx, |ui| {
+                ui.heading("Tools");
+                ui.add_space(8.0);
+
+                ui.label("PDF path");
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.last_path)
+                        .hint_text("D:\\docs\\sample.pdf")
+                        .desired_width(f32::INFINITY),
+                );
+
+                ui.horizontal(|ui| {
+                    if ui.button("Browse").clicked() {
+                        self.open_dialog(ctx);
+                    }
+                    if ui.button("Load").clicked() {
+                        self.load_pdf(ctx);
+                    }
+                    if ui.button("Reload").clicked() {
+                        self.render_current_page(ctx);
+                    }
+                });
+
+                ui.separator();
+                self.page_controls(ui, ctx);
+                ui.separator();
+                self.zoom_controls(ui, ctx);
+                ui.separator();
+                self.edit_controls(ui, ctx);
+                ui.separator();
+
+                if let Some(pdf) = &self.pdf {
+                    ui.label(format!("Pages: {}", pdf.page_count()));
+                    if let Some(info) = pdf.get_page_info(self.current_page) {
+                        ui.label(format!(
+                            "Page size: {:.0} x {:.0} pt",
+                            info.width_pt, info.height_pt
+                        ));
+                    }
+                }
+
+                ui.add_space(8.0);
+                if let Some(err) = &self.error {
+                    ui.colored_label(egui::Color32::from_rgb(210, 73, 73), err);
+                } else {
+                    ui.colored_label(egui::Color32::from_rgb(78, 122, 91), &self.status);
+                }
+            });
+    }
+
+    fn show_annotation_panel(&mut self, ctx: &egui::Context) {
+        egui::SidePanel::right("annotations")
+            .resizable(false)
+            .exact_width(280.0)
+            .frame(panel_frame())
+            .show(ctx, |ui| {
+                ui.heading("Annotations");
+                ui.add_space(8.0);
+
+                let Some(pdf) = &self.pdf else {
+                    ui.label("No PDF loaded.");
+                    return;
+                };
+
+                let Some(page_edit) = pdf.edit_layer.get_page(self.current_page) else {
+                    ui.label("No annotations on this page.");
+                    return;
+                };
+
+                if page_edit.objects.is_empty() {
+                    ui.label("No annotations on this page.");
+                    return;
+                }
+
+                let mut delete_id = None;
+                for obj in &page_edit.objects {
+                    if let EditObject::Text(ann) = obj {
+                        egui::Frame::group(ui.style()).show(ui, |ui| {
+                            ui.label(egui::RichText::new(&ann.text).strong());
+                            ui.label(format!("x {:.0}, y {:.0}", ann.rect.x, ann.rect.y));
+                            ui.horizontal(|ui| {
+                                if ui.small_button("Edit").clicked() {
+                                    self.editing_id = Some(ann.id);
+                                    self.editing_text = ann.text.clone();
+                                }
+                                if ui.small_button("Delete").clicked() {
+                                    delete_id = Some(ann.id);
+                                }
+                            });
+                        });
+                        ui.add_space(6.0);
+                    }
+                }
+
+                if let Some(id) = delete_id {
+                    if let Some(pdf) = &mut self.pdf {
+                        pdf.edit_layer.remove_object(self.current_page, id);
+                    }
+                }
+            });
+    }
+
+    fn show_canvas(&mut self, ctx: &egui::Context) {
+        egui::CentralPanel::default()
+            .frame(egui::Frame::none().fill(egui::Color32::from_rgb(219, 224, 231)))
+            .show(ctx, |ui| {
+                if self.texture.is_none() {
+                    self.empty_state(ui);
+                    return;
+                }
+
+                egui::ScrollArea::both()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.add_space(24.0);
+                        ui.horizontal_centered(|ui| {
+                            let texture = self.texture.as_ref().expect("checked above");
+                            let size = texture.size_vec2();
+                            let image = egui::Image::new((texture.id(), size))
+                                .sense(egui::Sense::click_and_drag());
+
+                            egui::Frame::none()
+                                .fill(egui::Color32::WHITE)
+                                .stroke(egui::Stroke::new(
+                                    1.0,
+                                    egui::Color32::from_rgb(185, 192, 203),
+                                ))
+                                .shadow(egui::epaint::Shadow {
+                                    offset: egui::vec2(0.0, 8.0),
+                                    blur: 18.0,
+                                    spread: 0.0,
+                                    color: egui::Color32::from_rgba_unmultiplied(25, 31, 38, 55),
+                                })
+                                .show(ui, |ui| {
+                                    let response = ui.add(image);
+                                    let image_rect = response.rect;
+                                    self.draw_annotations(ui, image_rect);
+
+                                    if self.adding_text && response.clicked() {
+                                        if let Some(pos) = response.interact_pointer_pos() {
+                                            self.pending_pos = Some(pos - image_rect.min);
+                                        }
+                                    } else if !self.adding_text {
+                                        if response.clicked() {
+                                            if let Some(pos) = response.interact_pointer_pos() {
+                                                let local = pos - image_rect.min;
+                                                self.select_annotation_at(local, image_rect);
+                                            }
+                                        }
+
+                                        if response.dragged() {
+                                            if let Some(sel_id) = self.selected_id {
+                                                let delta = response.drag_delta();
+                                                let dx_pdf = delta.x / self.zoom;
+                                                let dy_pdf = -delta.y / self.zoom;
+                                                if let Some(pdf) = &mut self.pdf {
+                                                    pdf.edit_layer.move_object(
+                                                        self.current_page,
+                                                        sel_id,
+                                                        dx_pdf,
+                                                        dy_pdf,
+                                                    );
+                                                }
+                                            }
+                                        }
+                                    }
+                                });
+                        });
+                        ui.add_space(24.0);
+                    });
+            });
+    }
+
+    fn page_controls(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.label("Page");
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(self.current_page > 0, egui::Button::new("Prev"))
+                .clicked()
+            {
+                self.current_page -= 1;
+                self.render_current_page(ctx);
+            }
+
+            let page_count = self.pdf.as_ref().map_or(0, PdfDocument::page_count);
+            ui.label(format!(
+                "{} / {}",
+                self.current_page.saturating_add(1),
+                page_count.max(1)
+            ));
+
+            let can_next = self
+                .pdf
+                .as_ref()
+                .is_some_and(|pdf| self.current_page + 1 < pdf.page_count());
+            if ui
+                .add_enabled(can_next, egui::Button::new("Next"))
+                .clicked()
+            {
+                self.current_page += 1;
+                self.render_current_page(ctx);
+            }
+        });
+    }
+
+    fn zoom_controls(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.label("Zoom");
+        ui.horizontal(|ui| {
+            if ui.button("-").clicked() {
+                self.set_zoom(ctx, self.zoom * 0.8);
+            }
+            ui.label(format!("{:.0}%", self.zoom * 100.0));
+            if ui.button("+").clicked() {
+                self.set_zoom(ctx, self.zoom * 1.25);
+            }
+            if ui.button("100%").clicked() {
+                self.set_zoom(ctx, 1.0);
+            }
+        });
+        let mut zoom_percent = self.zoom * 100.0;
+        if ui
+            .add(egui::Slider::new(&mut zoom_percent, 25.0..=400.0).show_value(false))
+            .changed()
+        {
+            self.set_zoom(ctx, zoom_percent / 100.0);
+        }
+    }
+
+    fn edit_controls(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.label("Edit");
+        if ui
+            .selectable_label(self.adding_text, "Text annotation")
+            .clicked()
+        {
+            self.adding_text = !self.adding_text;
+            self.pending_text.clear();
+            self.pending_pos = None;
+        }
+        ui.horizontal(|ui| {
+            if ui.button("Undo").clicked() {
+                if let Some(pdf) = &mut self.pdf {
+                    pdf.undo();
+                }
+            }
+            if ui.button("Redo").clicked() {
+                if let Some(pdf) = &mut self.pdf {
+                    pdf.redo();
+                }
+            }
+        });
+        if ui.button("Save As...").clicked() {
+            self.prepare_save_as();
+        }
+
+        if self.adding_text {
+            ui.colored_label(
+                egui::Color32::from_rgb(54, 91, 145),
+                "Click the page, then enter text.",
+            );
+        }
+
+        if ui.button("Refresh page").clicked() {
+            self.render_current_page(ctx);
+        }
+    }
+
+    fn select_annotation_at(&mut self, local_pos: egui::Vec2, image_rect: egui::Rect) {
+        let Some(pdf) = &self.pdf else {
+            self.selected_id = None;
+            return;
+        };
+        let Some(page_info) = pdf.get_page_info(self.current_page) else {
+            self.selected_id = None;
+            return;
+        };
+        let Some(page_edit) = pdf.edit_layer.get_page(self.current_page) else {
+            self.selected_id = None;
+            return;
+        };
+
+        let pos = egui::pos2(local_pos.x, local_pos.y);
+        for obj in &page_edit.objects {
+            if let EditObject::Text(ann) = obj {
+                let screen_rect = self.annotation_screen_rect(ann, &page_info, image_rect);
+                if screen_rect.contains(pos) {
+                    self.selected_id = Some(ann.id);
+                    return;
+                }
+            }
+        }
+        self.selected_id = None;
+    }
+
+    fn annotation_screen_rect(
+        &self,
+        ann: &TextAnnotation,
+        page_info: &PageInfo,
+        image_rect: egui::Rect,
+    ) -> egui::Rect {
+        let (screen_x, screen_y) = coords::pdf_point_to_screen(
+            ann.rect.x,
+            ann.rect.y + ann.rect.height,
+            page_info.height_pt,
+            self.zoom,
+        );
+        let origin = image_rect.min + egui::Vec2::new(screen_x, screen_y);
+        egui::Rect::from_min_size(
+            origin - egui::vec2(4.0, ann.rect.height * self.zoom),
+            egui::vec2(
+                ann.rect.width * self.zoom + 8.0,
+                ann.rect.height * self.zoom,
+            ),
+        )
+    }
+
+    fn draw_annotations(&self, ui: &egui::Ui, image_rect: egui::Rect) {
+        let Some(pdf) = &self.pdf else {
+            return;
+        };
+        let Some(page_info) = pdf.get_page_info(self.current_page) else {
+            return;
+        };
+        let Some(page_edit) = pdf.edit_layer.get_page(self.current_page) else {
+            return;
+        };
+
+        let painter = ui.painter();
+        for obj in &page_edit.objects {
+            if let EditObject::Text(ann) = obj {
+                let (screen_x, screen_y) = coords::pdf_point_to_screen(
+                    ann.rect.x,
+                    ann.rect.y + ann.rect.height,
+                    page_info.height_pt,
+                    self.zoom,
+                );
+                let pos = image_rect.min + egui::Vec2::new(screen_x, screen_y);
+                let color = egui::Color32::from_rgb(ann.color.r, ann.color.g, ann.color.b);
+                let font_size = (ann.font_size_pt * self.zoom).clamp(10.0, 72.0);
+                let width = ann.rect.width * self.zoom;
+                let height = ann.rect.height * self.zoom;
+
+                let is_selected = self.selected_id == Some(ann.id);
+
+                let bg_color = if is_selected {
+                    egui::Color32::from_rgba_unmultiplied(150, 200, 255, 140)
+                } else {
+                    egui::Color32::from_rgba_unmultiplied(255, 246, 174, 110)
+                };
+
+                painter.rect_filled(
+                    egui::Rect::from_min_size(
+                        pos - egui::vec2(4.0, height),
+                        egui::vec2(width, height),
+                    ),
+                    2.0,
+                    bg_color,
+                );
+
+                if is_selected {
+                    painter.rect_stroke(
+                        egui::Rect::from_min_size(
+                            pos - egui::vec2(4.0, height),
+                            egui::vec2(width, height),
+                        ),
+                        2.0,
+                        egui::Stroke::new(2.0, egui::Color32::from_rgb(42, 106, 196)),
+                    );
+                }
+
+                painter.text(
+                    pos,
+                    egui::Align2::LEFT_BOTTOM,
+                    &ann.text,
+                    egui::FontId::proportional(font_size),
+                    color,
+                );
+            }
+        }
+    }
+
+    fn show_text_dialog(&mut self, ctx: &egui::Context) {
+        if !self.adding_text {
+            return;
+        }
+
+        egui::Window::new("Text annotation")
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.label("Text");
+                ui.add(
+                    egui::TextEdit::multiline(&mut self.pending_text)
+                        .desired_rows(3)
+                        .desired_width(320.0),
+                );
+
+                if self.pending_pos.is_none() {
+                    ui.colored_label(
+                        egui::Color32::GRAY,
+                        "Click the PDF page to choose a position.",
+                    );
+                }
+
+                ui.horizontal(|ui| {
+                    let can_add = self.pdf.is_some() && !self.pending_text.trim().is_empty();
+                    if ui.add_enabled(can_add, egui::Button::new("Add")).clicked() {
+                        self.add_pending_text();
+                    }
+                    if ui.button("Cancel").clicked() {
+                        self.adding_text = false;
+                        self.pending_text.clear();
+                        self.pending_pos = None;
                     }
                 });
             });
-        });
+    }
 
-        // Keyboard + mouse wheel navigation (US-004)
-        // Use egui 0.27+ input reader closure to avoid E0061/E0282
-        let mut page_delta: isize = 0;
-        let mut zoom_delta: f32 = 0.0;
-        let mut do_fit = false;
+    fn show_edit_dialog(&mut self, ctx: &egui::Context) {
+        let Some(id) = self.editing_id else {
+            return;
+        };
+
+        egui::Window::new("Edit annotation")
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.add(
+                    egui::TextEdit::multiline(&mut self.editing_text)
+                        .desired_rows(3)
+                        .desired_width(320.0),
+                );
+                ui.horizontal(|ui| {
+                    if ui.button("Save").clicked() {
+                        if let Some(pdf) = &mut self.pdf {
+                            pdf.edit_layer.update_text(
+                                self.current_page,
+                                id,
+                                self.editing_text.clone(),
+                            );
+                        }
+                        self.editing_id = None;
+                        self.editing_text.clear();
+                    }
+                    if ui.button("Cancel").clicked() {
+                        self.editing_id = None;
+                        self.editing_text.clear();
+                    }
+                });
+            });
+    }
+
+    fn show_save_as_dialog(&mut self, ctx: &egui::Context) {
+        if !self.show_save_as {
+            return;
+        }
+
+        egui::Window::new("Save As")
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.label("Output PDF");
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.save_as_path).desired_width(360.0));
+                    if ui.button("Browse").clicked() {
+                        if let Some(path) = rfd::FileDialog::new()
+                            .add_filter("PDF", &["pdf"])
+                            .set_file_name("annotated.pdf")
+                            .save_file()
+                        {
+                            self.save_as_path = path.display().to_string();
+                        }
+                    }
+                });
+
+                ui.horizontal(|ui| {
+                    let can_save = self.pdf.is_some() && !self.save_as_path.trim().is_empty();
+                    if ui
+                        .add_enabled(can_save, egui::Button::new("Save"))
+                        .clicked()
+                    {
+                        self.save_as();
+                    }
+                    if ui.button("Cancel").clicked() {
+                        self.show_save_as = false;
+                    }
+                });
+            });
+    }
+
+    fn empty_state(&self, ui: &mut egui::Ui) {
+        ui.vertical_centered_justified(|ui| {
+            ui.add_space(170.0);
+            ui.heading("Open a PDF");
+            ui.label("Use Browse or paste a file path on the left.");
+            ui.label("中文、日文、韓文顯示由 Pdfium 與 Windows 字型 fallback 處理。");
+        });
+    }
+
+    fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        let mut page_delta = 0isize;
+        let mut zoom_factor = 1.0f32;
+        let mut open = false;
+        let mut save = false;
+        let mut undo = false;
+        let mut redo = false;
+        let mut delete_selected = false;
 
         ctx.input(|i| {
             if i.key_pressed(egui::Key::ArrowLeft) || i.key_pressed(egui::Key::PageUp) {
@@ -84,297 +628,268 @@ impl eframe::App for PdfApp {
             if i.key_pressed(egui::Key::ArrowRight) || i.key_pressed(egui::Key::PageDown) {
                 page_delta = 1;
             }
+            if i.modifiers.command && i.key_pressed(egui::Key::O) {
+                open = true;
+            }
+            if i.modifiers.command && i.key_pressed(egui::Key::S) {
+                save = true;
+            }
+            if i.modifiers.command && i.key_pressed(egui::Key::Z) {
+                undo = true;
+            }
+            if i.modifiers.command && i.key_pressed(egui::Key::Y) {
+                redo = true;
+            }
             if i.key_pressed(egui::Key::Plus) || i.key_pressed(egui::Key::Equals) {
-                zoom_delta = 1.25;
+                zoom_factor = 1.15;
             }
             if i.key_pressed(egui::Key::Minus) {
-                zoom_delta = 0.8;
+                zoom_factor = 0.87;
             }
-            if i.key_pressed(egui::Key::F) {
-                do_fit = true;
-            }
-            if i.raw_scroll_delta.y != 0.0 {
-                zoom_delta = if i.raw_scroll_delta.y > 0.0 { 1.1 } else { 0.9 };
+            if i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace) {
+                delete_selected = true;
             }
         });
 
-        // Apply navigation/zoom outside the input closure (safe mutation)
+        if open {
+            self.open_dialog(ctx);
+        }
+        if save {
+            self.prepare_save_as();
+        }
+        if delete_selected {
+            if let Some(id) = self.selected_id {
+                if let Some(pdf) = &mut self.pdf {
+                    pdf.edit_layer.remove_object(self.current_page, id);
+                }
+                self.selected_id = None;
+            }
+        }
+        if undo {
+            if let Some(pdf) = &mut self.pdf {
+                pdf.undo();
+            }
+            self.selected_id = None;
+        }
+        if redo {
+            if let Some(pdf) = &mut self.pdf {
+                pdf.redo();
+            }
+            self.selected_id = None;
+        }
         if page_delta < 0 && self.current_page > 0 {
+            self.selected_id = None;
             self.current_page -= 1;
             self.render_current_page(ctx);
-        } else if page_delta > 0 {
-            if let Some(pdf) = &self.pdf {
-                if self.current_page + 1 < pdf.page_count() {
-                    self.current_page += 1;
-                    self.render_current_page(ctx);
-                }
-            }
-        }
-
-        if zoom_delta > 0.0 {
-            if do_fit {
-                self.zoom = 1.0;
-                self.offset = egui::Vec2::ZERO;
-            } else {
-                self.zoom = (self.zoom * zoom_delta).clamp(0.1, 10.0);
-            }
-            self.render_current_page(ctx);
-        } else if do_fit {
-            self.zoom = 1.0;
-            self.offset = egui::Vec2::ZERO;
+        } else if page_delta > 0
+            && self
+                .pdf
+                .as_ref()
+                .is_some_and(|pdf| self.current_page + 1 < pdf.page_count())
+        {
+            self.current_page += 1;
+            self.selected_id = None;
             self.render_current_page(ctx);
         }
-
-        egui::CentralPanel::default().show(ctx, |ui| {
-            // Top bar with filename and page info (for title-like display)
-            ui.horizontal(|ui| {
-                ui.label("PDF Path:");
-                ui.text_edit_singleline(&mut self.last_path);
-                if ui.button("Browse...").clicked() {
-                    if let Some(path) = rfd::FileDialog::new()
-                        .add_filter("PDF", &["pdf"])
-                        .pick_file()
-                    {
-                        self.last_path = path.display().to_string();
-                    }
-                }
-                if ui.button("Load").clicked() {
-                    self.load_pdf();
-                    if self.pdf.is_some() {
-                        self.render_current_page(ctx);
-                    }
-                }
-                if ui.button("Reload").clicked() {
-                    self.render_current_page(ctx);
-                }
-            });
-
-            ui.horizontal(|ui| {
-                if ui.button("Prev").clicked() && self.current_page > 0 {
-                    self.current_page -= 1;
-                    self.render_current_page(ctx);
-                }
-                ui.label(format!("Page {}", self.current_page + 1));
-                if ui.button("Next").clicked() {
-                    if let Some(pdf) = &self.pdf {
-                        if self.current_page + 1 < pdf.page_count() {
-                            self.current_page += 1;
-                            self.render_current_page(ctx);
-                        }
-                    }
-                }
-                ui.separator();
-                if ui.button("Zoom -").clicked() {
-                    self.zoom = (self.zoom * 0.8).max(0.1);
-                    self.render_current_page(ctx);
-                }
-                ui.label(format!("Zoom: {:.0}%", self.zoom * 100.0));
-                if ui.button("Zoom +").clicked() {
-                    self.zoom = (self.zoom * 1.25).min(10.0);
-                    self.render_current_page(ctx);
-                }
-                if ui.button("Fit").clicked() {
-                    self.zoom = 1.0;
-                    self.offset = egui::Vec2::ZERO;
-                    self.render_current_page(ctx);
-                }
-
-                ui.separator();
-                if ui.button("Add Text").clicked() {
-                    self.adding_text = true;
-                    self.pending_text.clear();
-                }
-            });
-
-            if let Some(err) = &self.error {
-                ui.colored_label(egui::Color32::RED, err);
-            }
-
-            if let Some(texture) = &self.texture {
-                let size = texture.size_vec2() * self.zoom;
-                let image_response = ui.image((texture.id(), size));
-
-                // US-008: Click to place text annotation
-                if self.adding_text && image_response.clicked() {
-                    if let Some(pointer_pos) = ctx.pointer_latest_pos() {
-                        self.pending_pos = Some(pointer_pos);
-                    }
-                }
-
-                ui.small("Keyboard: ←/→ pages, +/- zoom, F fit, mouse wheel zoom. Use 'Add Text' to annotate.");
-
-                // Simple input UI when adding text
-                if self.adding_text {
-                    egui::Window::new("Add Text Annotation")
-                        .collapsible(false)
-                        .show(ctx, |ui| {
-                            ui.text_edit_singleline(&mut self.pending_text);
-                            ui.horizontal(|ui| {
-                                if ui.button("Add").clicked() && !self.pending_text.trim().is_empty() {
-                                    if let Some(pdf) = &mut self.pdf {
-                                        // Use captured click position if available, else default
-                                        let (x, y) = if let Some(pos) = self.pending_pos {
-                                            (pos.x / self.zoom, pos.y / self.zoom)
-                                        } else {
-                                            (50.0, 50.0)
-                                        };
-                                        let rect = pdf_core::PdfRect {
-                                            x,
-                                            y,
-                                            width: 180.0,
-                                            height: 28.0,
-                                        };
-                                        let color = pdf_core::PdfColor { r: 0, g: 0, b: 0 };
-                                        pdf.edit_layer.for_page(self.current_page)
-                                            .add_text(self.pending_text.clone(), rect, 14.0, color);
-                                    }
-                                    self.adding_text = false;
-                                    self.pending_text.clear();
-                                    self.pending_pos = None;
-                                }
-                                if ui.button("Cancel").clicked() {
-                                    self.adding_text = false;
-                                    self.pending_text.clear();
-                                    self.pending_pos = None;
-                                }
-                            });
-                        });
-                }
-
-                // List + edit existing text annotations (US-010)
-                if let Some(pdf) = &self.pdf {
-                    if let Some(page_edit) = pdf.edit_layer.get_page(self.current_page) {
-                        ui.collapsing("Annotations on this page", |ui| {
-                            for obj in &page_edit.objects {
-                                if let pdf_core::EditObject::Text(ann) = obj {
-                                    ui.horizontal(|ui| {
-                                        ui.label(format!("• {}", ann.text));
-                                        if ui.button("Edit").clicked() {
-                                            self.editing_id = Some(ann.id);
-                                            self.editing_text = ann.text.clone();
-                                        }
-                                    });
-                                }
-                            }
-                        });
-                    }
-                }
-
-                // Editing window (US-010)
-                if let Some(id) = self.editing_id {
-                    egui::Window::new("Edit Annotation")
-                        .collapsible(false)
-                        .show(ctx, |ui| {
-                            ui.text_edit_singleline(&mut self.editing_text);
-                            ui.horizontal(|ui| {
-                                if ui.button("Save").clicked() {
-                                    if let Some(pdf) = &mut self.pdf {
-                                        pdf.edit_layer.update_text(self.current_page, id, self.editing_text.clone());
-                                    }
-                                    self.editing_id = None;
-                                    self.editing_text.clear();
-                                }
-                                if ui.button("Cancel").clicked() {
-                                    self.editing_id = None;
-                                    self.editing_text.clear();
-                                }
-                            });
-                        });
-                }
-
-                // US-014: Save As dialog (non-destructive by design)
-                if self.show_save_as {
-                    egui::Window::new("另存新檔 (Save As)")
-                        .collapsible(false)
-                        .show(ctx, |ui| {
-                            ui.label("Output path (will not overwrite original):");
-                            ui.horizontal(|ui| {
-                                ui.text_edit_singleline(&mut self.save_as_path);
-                                if ui.button("Browse...").clicked() {
-                                    if let Some(path) = rfd::FileDialog::new()
-                                        .add_filter("PDF", &["pdf"])
-                                        .set_file_name("annotated.pdf")
-                                        .save_file()
-                                    {
-                                        self.save_as_path = path.display().to_string();
-                                    }
-                                }
-                            });
-
-                            ui.horizontal(|ui| {
-                                if ui.button("Save").clicked() {
-                                    if let Some(pdf) = &self.pdf {
-                                        match pdf.save_with_annotations(&self.save_as_path) {
-                                            Ok(()) => {
-                                                self.save_success = Some(format!("Saved to {}", self.save_as_path));
-                                                self.error = None;
-                                            }
-                                            Err(e) => {
-                                                self.error = Some(format!("Save failed: {}", e));
-                                            }
-                                        }
-                                    }
-                                    self.show_save_as = false;
-                                }
-                                if ui.button("Cancel").clicked() {
-                                    self.show_save_as = false;
-                                }
-                            });
-
-                            if let Some(msg) = &self.save_success {
-                                ui.colored_label(egui::Color32::GREEN, msg);
-                            }
-                        });
-                }
-            } else {
-                ui.label("No PDF loaded. Enter path above and click Load.");
-            }
-        });
+        if (zoom_factor - 1.0).abs() > f32::EPSILON {
+            self.set_zoom(ctx, self.zoom * zoom_factor);
+        }
     }
-}
 
-impl PdfApp {
-    fn load_pdf(&mut self) {
+    fn open_dialog(&mut self, ctx: &egui::Context) {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("PDF", &["pdf"])
+            .pick_file()
+        {
+            self.last_path = path.display().to_string();
+            self.load_pdf(ctx);
+        }
+    }
+
+    fn load_pdf(&mut self, ctx: &egui::Context) {
         self.error = None;
         self.texture = None;
-        match PdfDocument::open(&self.last_path) {
+
+        if self.last_path.trim().is_empty() {
+            self.error = Some("Choose a PDF file first.".to_string());
+            return;
+        }
+
+        match PdfDocument::open(self.last_path.trim()) {
             Ok(pdf) => {
                 self.pdf = Some(pdf);
                 self.current_page = 0;
                 self.zoom = 1.0;
-                self.offset = egui::Vec2::ZERO;
-                // Note: real texture upload would happen here with egui ctx
-                self.error = Some(
-                    "PDF loaded (render is placeholder until full pdfium). Use Reload Page."
-                        .to_string(),
-                );
+                self.status = "PDF loaded.".to_string();
+                self.render_current_page(ctx);
             }
             Err(e) => {
-                self.error = Some(format!("Load failed: {}", e));
+                self.pdf = None;
+                self.error = Some(format!("Load failed: {e}"));
             }
         }
     }
 
     fn render_current_page(&mut self, ctx: &egui::Context) {
-        if let Some(pdf) = &self.pdf {
-            match pdf.render_page(self.current_page, self.zoom) {
-                Ok(rendered) => {
-                    // Upload RGBA as egui texture
-                    let color_image = egui::ColorImage::from_rgba_unmultiplied(
-                        [rendered.width_px as usize, rendered.height_px as usize],
-                        &rendered.rgba,
-                    );
-                    self.texture = Some(ctx.load_texture(
-                        "pdf_page",
-                        color_image,
-                        egui::TextureOptions::default(),
-                    ));
-                    self.error = None;
-                }
-                Err(e) => {
-                    self.error = Some(format!("Render error: {}", e));
-                }
+        let Some(pdf) = &self.pdf else {
+            return;
+        };
+
+        match pdf.render_page(self.current_page, self.zoom) {
+            Ok(rendered) => {
+                let image = egui::ColorImage::from_rgba_unmultiplied(
+                    [rendered.width_px as usize, rendered.height_px as usize],
+                    &rendered.rgba,
+                );
+                self.texture =
+                    Some(ctx.load_texture("pdf-page", image, egui::TextureOptions::LINEAR));
+                self.error = None;
+                self.status = format!("Rendered page {}.", self.current_page + 1);
+            }
+            Err(e) => {
+                self.texture = None;
+                self.error = Some(format!("{e}"));
             }
         }
     }
+
+    fn set_zoom(&mut self, ctx: &egui::Context, zoom: f32) {
+        self.zoom = zoom.clamp(MIN_ZOOM, MAX_ZOOM);
+        self.render_current_page(ctx);
+    }
+
+    fn add_pending_text(&mut self) {
+        let Some(pdf) = &mut self.pdf else {
+            return;
+        };
+        let Some(page_info) = pdf.get_page_info(self.current_page) else {
+            return;
+        };
+
+        let (pdf_x, pdf_y) = if let Some(pos) = self.pending_pos {
+            coords::screen_point_to_pdf(pos.x, pos.y, page_info.height_pt, self.zoom)
+        } else {
+            (48.0, page_info.height_pt - 72.0)
+        };
+
+        let text = self.pending_text.trim().to_string();
+        let rect = PdfRect {
+            x: pdf_x,
+            y: pdf_y - 24.0,
+            width: 220.0,
+            height: 28.0,
+        };
+        pdf.edit_layer.for_page(self.current_page).add_text(
+            text,
+            rect,
+            14.0,
+            PdfColor {
+                r: 32,
+                g: 36,
+                b: 43,
+            },
+        );
+
+        self.adding_text = false;
+        self.pending_text.clear();
+        self.pending_pos = None;
+        self.status = "Annotation added.".to_string();
+    }
+
+    fn prepare_save_as(&mut self) {
+        if self.pdf.is_none() {
+            self.error = Some("Open a PDF before saving.".to_string());
+            return;
+        }
+
+        self.save_as_path = suggested_output_path(&self.last_path);
+        self.show_save_as = true;
+    }
+
+    fn save_as(&mut self) {
+        let Some(pdf) = &self.pdf else {
+            return;
+        };
+
+        match pdf.save_with_annotations(self.save_as_path.trim()) {
+            Ok(()) => {
+                self.show_save_as = false;
+                self.error = None;
+                self.status = format!("Saved to {}", self.save_as_path);
+            }
+            Err(e) => {
+                self.error = Some(format!("Save failed: {e}"));
+            }
+        }
+    }
+}
+
+fn panel_frame() -> egui::Frame {
+    egui::Frame::none()
+        .fill(egui::Color32::from_rgb(246, 248, 251))
+        .inner_margin(egui::Margin::same(14.0))
+        .stroke(egui::Stroke::new(
+            1.0,
+            egui::Color32::from_rgb(215, 220, 228),
+        ))
+}
+
+fn configure_style(ctx: &egui::Context) {
+    let mut style = (*ctx.style()).clone();
+    style.spacing.item_spacing = egui::vec2(8.0, 8.0);
+    style.visuals.widgets.active.bg_fill = egui::Color32::from_rgb(52, 91, 150);
+    style.visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(225, 232, 242);
+    style.visuals.selection.bg_fill = egui::Color32::from_rgb(62, 103, 166);
+    ctx.set_style(style);
+}
+
+fn install_cjk_fonts(ctx: &egui::Context) {
+    let Some((name, data)) = load_first_existing_font() else {
+        return;
+    };
+
+    let mut fonts = egui::FontDefinitions::default();
+    fonts
+        .font_data
+        .insert(name.clone(), egui::FontData::from_owned(data));
+    for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+        fonts
+            .families
+            .entry(family)
+            .or_default()
+            .insert(0, name.clone());
+    }
+    ctx.set_fonts(fonts);
+}
+
+fn load_first_existing_font() -> Option<(String, Vec<u8>)> {
+    let candidates = [
+        ("Microsoft JhengHei", r"C:\Windows\Fonts\msjh.ttc"),
+        ("Microsoft YaHei", r"C:\Windows\Fonts\msyh.ttc"),
+        ("Yu Gothic", r"C:\Windows\Fonts\YuGothR.ttc"),
+        ("MS Gothic", r"C:\Windows\Fonts\msgothic.ttc"),
+        ("MingLiU", r"C:\Windows\Fonts\mingliu.ttc"),
+    ];
+
+    candidates.iter().find_map(|(name, path)| {
+        std::fs::read(path)
+            .ok()
+            .map(|data| ((*name).to_string(), data))
+    })
+}
+
+fn suggested_output_path(input: &str) -> String {
+    let path = Path::new(input.trim());
+    if input.trim().is_empty() {
+        return "annotated.pdf".to_string();
+    }
+
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("annotated");
+    let file_name = format!("{stem}_annotated.pdf");
+    let mut output = path.parent().map_or_else(PathBuf::new, Path::to_path_buf);
+    output.push(file_name);
+    output.display().to_string()
 }

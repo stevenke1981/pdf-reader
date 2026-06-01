@@ -119,6 +119,21 @@
       "notes": "Implemented basic 'Add Text' tool: button activates mode, click captures position, Window with TextEdit for input, Add creates TextAnnotation in edit_layer with rough position. Annotations listed below image for visibility. All fmt/check/test/clippy -D pass."
     },
     {
+      "id": "US-009",
+      "title": "Select, move, and delete text annotations",
+      "description": "As a user, I want to click on existing text annotations to select them, then drag to move or press Delete to remove.",
+      "acceptanceCriteria": [
+        "滑鼠點擊可選取單一註解（視覺反饋）",
+        "拖曳選取的註解可移動位置",
+        "Delete / Backspace 可刪除選取的註解",
+        "移動後編輯層正確更新",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "passes": true,
+      "notes": "Implemented click-to-select with visual feedback (highlight border), drag-to-move with correct PDF coordinate delta conversion, and Delete/Backspace key to remove selected annotation. Selection clears on page nav and undo/redo. All fmt/check/test/clippy -D pass."
+    },
+    {
       "id": "US-010",
       "title": "Edit text annotation content",
       "description": "As a user, I want to double-click a text annotation to edit its content.",
